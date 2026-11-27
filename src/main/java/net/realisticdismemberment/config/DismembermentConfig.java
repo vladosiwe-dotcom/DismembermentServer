@@ -1,0 +1,154 @@
+package net.realisticdismemberment.config;
+
+import java.util.List;
+import net.neoforged.neoforge.common.ModConfigSpec;
+
+/**
+ * Server-side (per world) settings. Stored in {@code serverconfig/realisticdismemberment-server.toml} and
+ * synchronised to every client by NeoForge, so gameplay rules are always decided by the server.
+ */
+public final class DismembermentConfig {
+    public static final ModConfigSpec SPEC;
+
+    // general
+    public static final ModConfigSpec.BooleanValue ENABLED;
+    public static final ModConfigSpec.BooleanValue SEVERING_ENABLED;
+    public static final ModConfigSpec.BooleanValue PLAYER_LIMB_DAMAGE;
+    public static final ModConfigSpec.BooleanValue PLAYER_SEVERING;
+    public static final ModConfigSpec.BooleanValue FALLBACK_ZONES;
+
+    // damage
+    public static final ModConfigSpec.DoubleValue SEVER_CHANCE;
+    public static final ModConfigSpec.DoubleValue SEVER_THRESHOLD;
+    public static final ModConfigSpec.DoubleValue PART_HEALTH_MULTIPLIER;
+    public static final ModConfigSpec.DoubleValue PART_DAMAGE_MULTIPLIER;
+    public static final ModConfigSpec.BooleanValue ZONE_DAMAGE_MULTIPLIERS;
+    public static final ModConfigSpec.DoubleValue HEAD_MULTIPLIER;
+    public static final ModConfigSpec.DoubleValue NECK_MULTIPLIER;
+    public static final ModConfigSpec.DoubleValue TORSO_MULTIPLIER;
+    public static final ModConfigSpec.DoubleValue ARM_MULTIPLIER;
+    public static final ModConfigSpec.DoubleValue LEG_MULTIPLIER;
+    public static final ModConfigSpec.BooleanValue HEAD_DESTRUCTION_KILLS;
+    public static final ModConfigSpec.BooleanValue TORSO_DESTRUCTION_KILLS;
+    public static final ModConfigSpec.DoubleValue PART_REGEN_PER_SECOND;
+    public static final ModConfigSpec.DoubleValue HEAL_TRANSFER;
+
+    // behaviour
+    public static final ModConfigSpec.BooleanValue BEHAVIOUR_CHANGES;
+    public static final ModConfigSpec.DoubleValue ONE_LEG_SPEED;
+    public static final ModConfigSpec.DoubleValue CRAWL_SPEED;
+    public static final ModConfigSpec.DoubleValue WOUNDED_LEG_SPEED;
+    public static final ModConfigSpec.DoubleValue ARMLESS_DAMAGE;
+    public static final ModConfigSpec.DoubleValue WOUNDED_ARM_DAMAGE;
+    public static final ModConfigSpec.BooleanValue HIT_REACTIONS;
+    public static final ModConfigSpec.DoubleValue KNOCKBACK_SCALE;
+    public static final ModConfigSpec.DoubleValue STAGGER_FORCE;
+
+    // detached parts
+    public static final ModConfigSpec.BooleanValue SPAWN_DETACHED_PARTS;
+    public static final ModConfigSpec.IntValue DETACHED_LIFETIME_SECONDS;
+    public static final ModConfigSpec.IntValue MAX_DETACHED_PARTS;
+    public static final ModConfigSpec.DoubleValue DETACHED_IMPULSE;
+
+    // creatures
+    public static final ModConfigSpec.BooleanValue SUPPORT_ZOMBIES;
+    public static final ModConfigSpec.BooleanValue SUPPORT_SKELETONS;
+    public static final ModConfigSpec.BooleanValue SUPPORT_ILLAGERS;
+    public static final ModConfigSpec.BooleanValue SUPPORT_VILLAGERS;
+    public static final ModConfigSpec.BooleanValue SUPPORT_PIGLINS;
+    public static final ModConfigSpec.BooleanValue SUPPORT_WITCHES;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> ENTITY_BLACKLIST;
+
+    // network / performance
+    public static final ModConfigSpec.IntValue EFFECT_RANGE;
+    public static final ModConfigSpec.IntValue SYNC_INTERVAL_TICKS;
+
+    // integrations
+    public static final ModConfigSpec.BooleanValue EPICFIGHT_INTEGRATION;
+    public static final ModConfigSpec.BooleanValue EPICFIGHT_STUN_REACTIONS;
+
+    static {
+        ModConfigSpec.Builder b = new ModConfigSpec.Builder();
+
+        b.push("general");
+        ENABLED = b.comment("Master switch. When false the mod does nothing.").define("enabled", true);
+        SEVERING_ENABLED = b.comment("Allow body parts to be cut off. When false, parts can still be damaged and broken.").define("severing", true);
+        PLAYER_LIMB_DAMAGE = b.comment("Track body-part damage on players.").define("playerLimbDamage", true);
+        PLAYER_SEVERING = b.comment("Allow players to lose limbs (restored on respawn).").define("playerSevering", true);
+        FALLBACK_ZONES = b.comment("Unsupported creatures still get head/torso/leg hit zones (damage multipliers and blood only, never severing).")
+                .define("fallbackZones", true);
+        b.pop();
+
+        b.push("damage");
+        SEVER_CHANCE = b.comment("Base chance that a destroyed part is cut off by a slashing blow (scaled by attack type and force).")
+                .defineInRange("severChance", 0.85, 0.0, 1.0);
+        SEVER_THRESHOLD = b.comment("A single blow must deal at least this fraction of the part's max health to sever it.")
+                .defineInRange("severThreshold", 0.30, 0.0, 1.0);
+        PART_HEALTH_MULTIPLIER = b.comment("Scales the health pool of every body part.").defineInRange("partHealthMultiplier", 1.0, 0.05, 20.0);
+        PART_DAMAGE_MULTIPLIER = b.comment("Scales the damage dealt to body parts (not to the creature's health).")
+                .defineInRange("partDamageMultiplier", 1.0, 0.0, 20.0);
+        ZONE_DAMAGE_MULTIPLIERS = b.comment("Modify the creature's health damage depending on the struck zone.").define("zoneDamageMultipliers", true);
+        HEAD_MULTIPLIER = b.defineInRange("headMultiplier", 1.6, 0.0, 10.0);
+        NECK_MULTIPLIER = b.defineInRange("neckMultiplier", 1.4, 0.0, 10.0);
+        TORSO_MULTIPLIER = b.defineInRange("torsoMultiplier", 1.15, 0.0, 10.0);
+        ARM_MULTIPLIER = b.defineInRange("armMultiplier", 0.75, 0.0, 10.0);
+        LEG_MULTIPLIER = b.defineInRange("legMultiplier", 0.8, 0.0, 10.0);
+        HEAD_DESTRUCTION_KILLS = b.comment("Destroying the head (or cutting the neck) kills creatures whose head is vital.").define("headDestructionKills", true);
+        TORSO_DESTRUCTION_KILLS = b.comment("Destroying the torso kills the creature.").define("torsoDestructionKills", true);
+        PART_REGEN_PER_SECOND = b.comment("Fraction of max health every attached part regenerates per second.")
+                .defineInRange("partRegenPerSecond", 0.004, 0.0, 1.0);
+        HEAL_TRANSFER = b.comment("When the creature heals N health, damaged parts recover N * this, spread over the parts.")
+                .defineInRange("healTransfer", 1.5, 0.0, 20.0);
+        b.pop();
+
+        b.push("behaviour");
+        BEHAVIOUR_CHANGES = b.comment("Injuries change movement, weapon use and attacks.").define("enabled", true);
+        ONE_LEG_SPEED = b.comment("Movement speed factor with one working leg (limping).").defineInRange("oneLegSpeed", 0.45, 0.0, 1.0);
+        CRAWL_SPEED = b.comment("Movement speed factor when crawling without legs.").defineInRange("crawlSpeed", 0.25, 0.0, 1.0);
+        WOUNDED_LEG_SPEED = b.comment("Movement speed contribution of a wounded leg.").defineInRange("woundedLegSpeed", 0.8, 0.0, 1.0);
+        ARMLESS_DAMAGE = b.comment("Attack damage factor for creatures attacking without arms (bites).").defineInRange("armlessDamage", 0.5, 0.0, 1.0);
+        WOUNDED_ARM_DAMAGE = b.comment("Attack damage factor with a wounded weapon arm.").defineInRange("woundedArmDamage", 0.75, 0.0, 1.0);
+        HIT_REACTIONS = b.comment("Stagger, attack interruption and force-scaled knockback.").define("hitReactions", true);
+        KNOCKBACK_SCALE = b.comment("How much hit force amplifies knockback.").defineInRange("knockbackScale", 0.6, 0.0, 5.0);
+        STAGGER_FORCE = b.comment("Hits at or above this force stagger and interrupt the target.").defineInRange("staggerForce", 1.6, 0.0, 100.0);
+        b.pop();
+
+        b.push("detachedParts");
+        SPAWN_DETACHED_PARTS = b.comment("Spawn physical body parts when something is cut off.").define("enabled", true);
+        DETACHED_LIFETIME_SECONDS = b.comment("Seconds a detached part stays in the world.").defineInRange("lifetimeSeconds", 60, 2, 3600);
+        MAX_DETACHED_PARTS = b.comment("Maximum detached parts per dimension; the oldest disappear first.").defineInRange("maxParts", 48, 0, 1024);
+        DETACHED_IMPULSE = b.comment("Scales the launch velocity of detached parts.").defineInRange("impulse", 1.0, 0.0, 10.0);
+        b.pop();
+
+        b.push("creatures");
+        SUPPORT_ZOMBIES = b.define("zombies", true);
+        SUPPORT_SKELETONS = b.define("skeletons", true);
+        SUPPORT_ILLAGERS = b.comment("Pillagers, vindicators, evokers, illusioners.").define("illagers", true);
+        SUPPORT_VILLAGERS = b.comment("Villagers and wandering traders.").define("villagers", true);
+        SUPPORT_PIGLINS = b.define("piglins", true);
+        SUPPORT_WITCHES = b.define("witches", true);
+        ENTITY_BLACKLIST = b.comment("Entity ids that are never handled, e.g. [\"minecraft:husk\"].")
+                .defineListAllowEmpty("blacklist", List.of(), () -> "minecraft:husk", o -> o instanceof String);
+        b.pop();
+
+        b.push("network");
+        EFFECT_RANGE = b.comment("Players further than this (blocks) do not receive hit effects.").defineInRange("effectRange", 64, 8, 512);
+        SYNC_INTERVAL_TICKS = b.comment("Minimum ticks between body-state syncs of one entity caused by regeneration (damage syncs immediately).")
+                .defineInRange("regenSyncInterval", 40, 1, 1200);
+        b.pop();
+
+        b.push("integration");
+        EPICFIGHT_INTEGRATION = b.comment("Resolve hits from Epic Fight attack animations (weapon joint position and swing direction).")
+                .define("epicFight", true);
+        EPICFIGHT_STUN_REACTIONS = b.comment("Use Epic Fight stun animations for limb-loss reactions.").define("epicFightStuns", true);
+        b.pop();
+
+        SPEC = b.build();
+    }
+
+    private DismembermentConfig() {}
+
+    public static boolean active() {
+        return SPEC.isLoaded() && ENABLED.get();
+    }
+}

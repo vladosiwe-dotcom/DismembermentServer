@@ -1,0 +1,252 @@
+package net.realisticdismemberment.client.render;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.client.model.AgeableListModel;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.player.Player;
+import net.realisticdismemberment.RealisticDismemberment;
+import net.realisticdismemberment.behavior.LimbFunction;
+import net.realisticdismemberment.bodypart.BodyPart;
+import net.realisticdismemberment.bodypart.BodyState;
+import net.realisticdismemberment.config.ClientConfig;
+import net.realisticdismemberment.core.BodyStates;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Hooks called from {@code LivingEntityRendererMixin} around the vanilla model render, plus the drawing code used
+ * by {@link DismembermentLayer}. Render thread only.
+ */
+public final class LivingBodyRenderer {
+    public static final ResourceLocation FLESH = RealisticDismemberment.id("textures/entity/flesh.png");
+    public static final ResourceLocation WOUNDS = RealisticDismemberment.id("textures/entity/wounds.png");
+    private static final int FLESH_COLOR = 0xFFFFFFFF;
+
+    private static final Map<LivingEntity, LimbRenderPlan> PLANS = new IdentityHashMap<>();
+    @Nullable
+    private static LivingEntity current;
+
+    private LivingBodyRenderer() {}
+
+    @Nullable
+    public static LivingEntity currentEntity() {
+        return current;
+    }
+
+    @Nullable
+    public static BodyState currentState() {
+        return current == null ? null : BodyStates.peek(current);
+    }
+
+    @Nullable
+    public static LimbRenderPlan plan(LivingEntity entity) {
+        return PLANS.get(entity);
+    }
+
+    public static void beginRender(LivingEntity entity) {
+        current = entity;
+    }
+
+    /** After {@code setupAnim}: hide severed parts and apply injury animation tweaks. */
+    public static void afterSetupAnim(LivingEntity entity, EntityModel<?> model, float partialTick) {
+        BodyState state = BodyStates.peek(entity);
+        if (state == null || state.isPristine() || !ClientConfig.SPEC.isLoaded()) {
+            return;
+        }
+        ClientModelMappings.ResolvedModel resolved = ClientModelMappings.resolve(model);
+        if (resolved == null) {
+            return;
+        }
+        if (ClientConfig.DEATH_CONVULSIONS.get() && entity.deathTime > 0) {
+            convulse(entity, resolved, partialTick);
+        }
+        LimbRenderPlan plan = LimbRenderPlan.build(resolved, state, ClientConfig.HIDE_SEVERED_PARTS.get(), ClientConfig.WOUND_OVERLAYS.get());
+        if (plan == null) {
+            return;
+        }
+        for (LimbRenderPlan.Entry entry : plan.entries.values()) {
+            entry.originallyVisible = isVisible(entry.chain);
+            entry.ownVisible = entry.part.visible;
+            entry.part.visible = false;
+        }
+        PLANS.put(entity, plan);
+    }
+
+    private static boolean isVisible(List<ModelPart> chain) {
+        for (ModelPart part : chain) {
+            if (!part.visible) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** After {@code setupRotations}: whole-body posture (crawling, limping, death twitches). */
+    public static void afterSetupRotations(LivingEntity entity, PoseStack poseStack, float partialTick) {
+        BodyState state = BodyStates.peek(entity);
+        if (state == null || state.isPristine() || !ClientConfig.SPEC.isLoaded() || !ClientConfig.INJURY_ANIMATIONS.get()) {
+            return;
+        }
+        if (!(entity instanceof Player) && entity.getPose() == Pose.SWIMMING && !entity.isInWater() && entity.deathTime == 0) {
+            // lying face down, head forward, the torso centred on the creature's position
+            poseStack.translate(0.0F, 0.15F, 1.25F * entity.getScale());
+            poseStack.mulPose(Axis.XP.rotationDegrees(-90.0F));
+            return;
+        }
+        int legs = LimbFunction.workingLegs(state);
+        if (legs == 1 && entity.deathTime == 0) {
+            float walk = entity.walkAnimation.position(partialTick);
+            float speed = Math.min(1.0F, entity.walkAnimation.speed(partialTick));
+            boolean leftMissing = state.isDisabled(BodyPart.LEFT_LEG);
+            // the body drops onto the good leg every step and leans towards it
+            float lean = (leftMissing ? -1.0F : 1.0F) * (4.0F + 6.0F * speed);
+            float hop = Math.abs(Mth.sin(walk * 0.6662F)) * 0.12F * speed;
+            poseStack.translate(0.0F, -hop, 0.0F);
+            poseStack.mulPose(Axis.ZP.rotationDegrees(lean));
+        }
+    }
+
+    private static void convulse(LivingEntity entity, ClientModelMappings.ResolvedModel resolved, float partialTick) {
+        float t = entity.tickCount + partialTick;
+        float strength = Mth.clamp(1.0F - (entity.deathTime + partialTick) / 20.0F, 0.0F, 1.0F) * 0.35F;
+        int i = 0;
+        for (String name : new String[]{"right_arm", "left_arm", "right_leg", "left_leg", "head", "arms"}) {
+            ModelPart part = resolved.part(name);
+            if (part != null) {
+                float seed = entity.getId() * 1.7F + i * 2.3F;
+                part.xRot += Mth.sin(t * 2.9F + seed) * strength * (1.0F + Mth.sin(t * 0.7F + seed));
+                part.zRot += Mth.cos(t * 3.7F + seed) * strength * 0.5F;
+            }
+            i++;
+        }
+    }
+
+    /** End of the vanilla render: restore the shared model. */
+    public static void endRender(LivingEntity entity) {
+        LimbRenderPlan plan = PLANS.remove(entity);
+        if (plan != null) {
+            for (LimbRenderPlan.Entry entry : plan.entries.values()) {
+                entry.part.visible = entry.ownVisible;
+            }
+        }
+        current = null;
+    }
+
+    // ------------------------------------------------------------------ drawing (called from the layer)
+
+    public static void drawPlan(LivingEntity entity, EntityModel<?> model, LimbRenderPlan plan, ResourceLocation texture,
+                                PoseStack poseStack, MultiBufferSource buffers, int light, int overlay) {
+        // pass 1: what is left of hidden parts, in the creature's own texture
+        VertexConsumer skin = buffers.getBuffer(RenderType.entityCutoutNoCull(texture));
+        for (LimbRenderPlan.Entry entry : plan.entries.values()) {
+            if (!entry.originallyVisible) {
+                continue;
+            }
+            poseStack.pushPose();
+            applyTransform(poseStack, model, entry, plan);
+            for (int i = 0; i < entry.part.cubes.size(); i++) {
+                for (float[] range : entry.visible.get(i)) {
+                    CubeSlicer.render(poseStack.last(), skin, entry.part.cubes.get(i), range[0], range[1], light, overlay, -1);
+                }
+            }
+            // children of a hidden part that are not cut off themselves are still drawn in full
+            for (Map.Entry<String, ModelPart> child : entry.part.children.entrySet()) {
+                if (!plan.entries.containsKey(child.getKey())) {
+                    child.getValue().render(poseStack, skin, light, overlay);
+                }
+            }
+            poseStack.popPose();
+        }
+
+        // pass 2: flesh at every cut
+        VertexConsumer flesh = buffers.getBuffer(RenderType.entityCutoutNoCull(FLESH));
+        for (LimbRenderPlan.Entry entry : plan.entries.values()) {
+            if (!entry.originallyVisible) {
+                continue;
+            }
+            poseStack.pushPose();
+            applyTransform(poseStack, model, entry, plan);
+            for (int i = 0; i < entry.part.cubes.size(); i++) {
+                for (float[] range : entry.visible.get(i)) {
+                    CubeSlicer.caps(poseStack.last(), flesh, entry.part.cubes.get(i), range[0], range[1], light, overlay, FLESH_COLOR);
+                }
+            }
+            poseStack.popPose();
+        }
+        if (plan.neckWound) {
+            List<ModelPart> chain = plan.model.chain("head");
+            if (chain != null && !chain.get(chain.size() - 1).cubes.isEmpty()) {
+                poseStack.pushPose();
+                applyAge(poseStack, model, true);
+                chain.forEach(p -> p.translateAndRotate(poseStack));
+                ModelPart.Cube head = chain.get(chain.size() - 1).cubes.get(0);
+                CubeSlicer.cap(poseStack.last(), flesh, head, CubeSlicer.yRange(head)[1], true, light, overlay, FLESH_COLOR, 0.55F);
+                poseStack.popPose();
+            }
+        }
+
+        // pass 3: wounds on damaged parts
+        if (!plan.overlays.isEmpty()) {
+            VertexConsumer wounds = buffers.getBuffer(RenderType.entityTranslucent(WOUNDS));
+            for (LimbRenderPlan.Overlay o : plan.overlays) {
+                List<ModelPart> chain = plan.model.chain(o.partName());
+                if (chain == null) {
+                    continue;
+                }
+                ModelPart part = chain.get(chain.size() - 1);
+                LimbRenderPlan.Entry entry = plan.entries.get(o.partName());
+                if (entry == null && !isVisible(chain)) {
+                    continue;
+                }
+                int color = ((int) (o.alpha() * 255.0F) << 24) | 0xFFFFFF;
+                poseStack.pushPose();
+                applyAge(poseStack, model, o.head());
+                chain.forEach(p -> p.translateAndRotate(poseStack));
+                for (int i = 0; i < part.cubes.size(); i++) {
+                    if (o.cube() >= 0 && o.cube() != i) {
+                        continue;
+                    }
+                    for (float[] range : plan.visibleWithin(o.partName(), i, o.from(), o.to())) {
+                        CubeSlicer.render(poseStack.last(), wounds, part.cubes.get(i), range[0], range[1], light, overlay, color);
+                    }
+                }
+                poseStack.popPose();
+            }
+        }
+    }
+
+    private static void applyTransform(PoseStack poseStack, EntityModel<?> model, LimbRenderPlan.Entry entry, LimbRenderPlan plan) {
+        applyAge(poseStack, model, entry.name.equals("head") || entry.name.equals("hat"));
+        for (ModelPart part : entry.chain) {
+            part.translateAndRotate(poseStack);
+        }
+    }
+
+    /** Reproduces {@link AgeableListModel#renderToBuffer}'s baby scaling. */
+    public static void applyAge(PoseStack poseStack, EntityModel<?> model, boolean headPart) {
+        if (model instanceof AgeableListModel<?> ageable && ageable.young) {
+            if (headPart) {
+                if (ageable.scaleHead) {
+                    float f = 1.5F / ageable.babyHeadScale;
+                    poseStack.scale(f, f, f);
+                }
+                poseStack.translate(0.0F, ageable.babyYHeadOffset / 16.0F, ageable.babyZHeadOffset / 16.0F);
+            } else {
+                float f = 1.0F / ageable.babyBodyScale;
+                poseStack.scale(f, f, f);
+                poseStack.translate(0.0F, ageable.bodyYOffset / 16.0F, 0.0F);
+            }
+        }
+    }
+}

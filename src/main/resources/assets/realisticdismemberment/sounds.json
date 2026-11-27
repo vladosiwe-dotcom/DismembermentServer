@@ -1,0 +1,48 @@
+{
+  "flesh_hit": {
+    "subtitle": "subtitles.realisticdismemberment.flesh_hit",
+    "sounds": [
+      "realisticdismemberment:flesh_hit_0",
+      "realisticdismemberment:flesh_hit_1",
+      "realisticdismemberment:flesh_hit_2"
+    ]
+  },
+  "heavy_hit": {
+    "subtitle": "subtitles.realisticdismemberment.heavy_hit",
+    "sounds": [
+      "realisticdismemberment:heavy_hit_0",
+      "realisticdismemberment:heavy_hit_1"
+    ]
+  },
+  "sever": {
+    "subtitle": "subtitles.realisticdismemberment.sever",
+    "sounds": [
+      "realisticdismemberment:sever_0",
+      "realisticdismemberment:sever_1",
+      "realisticdismemberment:sever_2"
+    ]
+  },
+  "bone_break": {
+    "subtitle": "subtitles.realisticdismemberment.bone_break",
+    "sounds": [
+      "realisticdismemberment:bone_break_0",
+      "realisticdismemberment:bone_break_1",
+      "realisticdismemberment:bone_break_2"
+    ]
+  },
+  "splatter": {
+    "subtitle": "subtitles.realisticdismemberment.splatter",
+    "sounds": [
+      "realisticdismemberment:splatter_0",
+      "realisticdismemberment:splatter_1"
+    ]
+  },
+  "part_land": {
+    "subtitle": "subtitles.realisticdismemberment.part_land",
+    "sounds": [
+      "realisticdismemberment:part_land_0",
+      "realisticdismemberment:part_land_1",
+      "realisticdismemberment:part_land_2"
+    ]
+  }
+}

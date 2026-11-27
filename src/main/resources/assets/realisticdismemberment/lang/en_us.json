@@ -1,0 +1,11 @@
+{
+  "entity.realisticdismemberment.detached_part": "Body Part",
+  "death.attack.realisticdismemberment.fatal_injury": "%1$s succumbed to a fatal injury",
+  "death.attack.realisticdismemberment.fatal_injury.player": "%1$s was mortally wounded by %2$s",
+  "subtitles.realisticdismemberment.flesh_hit": "Flesh struck",
+  "subtitles.realisticdismemberment.heavy_hit": "Heavy blow",
+  "subtitles.realisticdismemberment.sever": "Limb severed",
+  "subtitles.realisticdismemberment.bone_break": "Bone cracks",
+  "subtitles.realisticdismemberment.splatter": "Blood splatters",
+  "subtitles.realisticdismemberment.part_land": "Body part lands"
+}
