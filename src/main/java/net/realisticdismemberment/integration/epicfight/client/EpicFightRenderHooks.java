@@ -49,6 +49,13 @@ public final class EpicFightRenderHooks {
         if (state == null || state.isPristine() || !ClientConfig.SPEC.isLoaded()) {
             return;
         }
+        if (ClientConfig.INJURY_ANIMATIONS.get() && !(entity instanceof net.minecraft.world.entity.player.Player)
+                && entity.getPose() == net.minecraft.world.entity.Pose.SWIMMING && !entity.isInWater() && entity.deathTime == 0) {
+            // Epic Fight animations know nothing about crawling: lay the whole mesh face down, head forward.
+            // The pose stack is Epic Fight's own (already in model space), so the change applies to this draw only.
+            event.getPoseStack().translate(0.0F, 0.15F, 1.25F * entity.getScale());
+            event.getPoseStack().mulPose(com.mojang.math.Axis.XP.rotationDegrees(-90.0F));
+        }
         if (ClientConfig.WOUND_OVERLAYS.get()) {
             drawWounds(event, humanoid, state);
         }

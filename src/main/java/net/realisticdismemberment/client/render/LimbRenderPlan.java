@@ -27,6 +27,8 @@ public final class LimbRenderPlan {
         /** Visible [from, to] ranges for each cube index. */
         public final List<List<float[]>> visible;
         public boolean originallyVisible;
+        /** The whole part including its child parts (hat, nose, ears) was cut off. */
+        public boolean childrenRemoved;
         /** The part's own visibility flag before it was hidden, restored after rendering. */
         public boolean ownVisible;
 
@@ -59,6 +61,7 @@ public final class LimbRenderPlan {
         LimbRenderPlan plan = new LimbRenderPlan(model);
         if (hideSevered) {
             Map<String, Map<Integer, List<float[]>>> removed = new HashMap<>();
+            java.util.Set<String> removedWithChildren = new java.util.HashSet<>();
             for (BodyPart part : BodyPart.values()) {
                 if (!state.isSevered(part)) {
                     continue;
@@ -67,6 +70,9 @@ public final class LimbRenderPlan {
                 for (ModelMapping.Segment segment : mapping.segments(part)) {
                     // a limb cut at the shoulder/hip leaves a short stump
                     float from = cutHere && segment.from() <= 0.0F && !segment.withChildren() ? STUMP : segment.from();
+                    if (segment.withChildren()) {
+                        removedWithChildren.add(segment.partName());
+                    }
                     removed.computeIfAbsent(segment.partName(), k -> new HashMap<>())
                             .computeIfAbsent(segment.cube(), k -> new ArrayList<>())
                             .add(new float[]{from, segment.to()});
@@ -86,7 +92,9 @@ public final class LimbRenderPlan {
                     cut.addAll(e.getValue().getOrDefault(i, List.of()));
                     visible.add(complement(cut));
                 }
-                plan.entries.put(e.getKey(), new Entry(e.getKey(), part, model.chain(e.getKey()), visible));
+                Entry entry = new Entry(e.getKey(), part, model.chain(e.getKey()), visible);
+                entry.childrenRemoved = removedWithChildren.contains(e.getKey());
+                plan.entries.put(e.getKey(), entry);
             }
         }
         if (overlays) {

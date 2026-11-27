@@ -276,7 +276,7 @@ public final class DismembermentGameTests {
     }
 
     /** Detached parts fall, come to rest on the floor and are removed when their lifetime ends. */
-    @GameTest(template = ARENA, timeoutTicks = 200)
+    @GameTest(template = ARENA, timeoutTicks = 80)
     public static void detachedPartFallsAndRests(GameTestHelper helper) {
         Zombie zombie = zombieFacingSouth(helper);
         DismembermentApi.sever(zombie, BodyPart.LEFT_ARM, null);
@@ -316,5 +316,39 @@ public final class DismembermentGameTests {
             helper.assertTrue(HitResolver.providers().get(0).name().equals("epicfight"), "Epic Fight provider must be queried first");
         }
         helper.succeed();
+    }
+
+    /** Hits seen by {@link #epicFightZombieAttackIsLocated}; the listener is registered once. */
+    private static final java.util.List<net.realisticdismemberment.api.BodyPartHitEvent> EPIC_FIGHT_HITS = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private static boolean listening;
+
+    /**
+     * A real Epic Fight zombie attacks a villager: the damage comes from an attack animation, and the hit must be
+     * located by the Epic Fight provider (weapon collider position and swing), not by the vanilla fallback.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 600, batch = "epicfight")
+    public static void epicFightZombieAttackIsLocated(GameTestHelper helper) {
+        if (!net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
+            helper.succeed();
+            return;
+        }
+        if (!listening) {
+            listening = true;
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.realisticdismemberment.api.BodyPartHitEvent event) -> EPIC_FIGHT_HITS.add(event));
+        }
+        EPIC_FIGHT_HITS.clear();
+        Villager villager = helper.spawnWithNoFreeWill(EntityType.VILLAGER, new Vec3(4.5, 2.0, 3.0));
+        Zombie zombie = helper.spawn(EntityType.ZOMBIE, new Vec3(4.5, 2.0, 6.0));
+        zombie.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+        zombie.setTarget(villager);
+        helper.succeedWhen(() -> {
+            var hit = EPIC_FIGHT_HITS.stream().filter(e -> e.getEntity() == villager).findFirst();
+            helper.assertTrue(hit.isPresent(), "no hit on the villager yet");
+            helper.assertTrue(hit.get().getHit().source().equals("epicfight"),
+                    "the hit was located by '" + hit.get().getHit().source() + "' instead of the Epic Fight provider");
+            RealisticDismemberment.LOGGER.info("Epic Fight hit located: part={} type={} force={} point={} dir={}",
+                    hit.get().getHit().part(), hit.get().getHit().type(), hit.get().getHit().force(),
+                    hit.get().getHit().point(), hit.get().getHit().direction());
+        });
     }
 }

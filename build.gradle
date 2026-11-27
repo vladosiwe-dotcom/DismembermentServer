@@ -48,6 +48,13 @@ neoForge {
             programArgument '--nogui'
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
+        // headless rendering check: ./gradlew runVisualCheck (needs a display, e.g. xvfb-run)
+        visualCheck {
+            client()
+            gameDirectory = project.file('run-visual')
+            programArguments.addAll('--quickPlaySingleplayer', 'visualcheck', '--width', '1280', '--height', '720')
+            systemProperty 'realisticdismemberment.visualcheck', 'true'
+        }
         gameTestServer {
             type = 'gameTestServer'
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id

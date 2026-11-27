@@ -13,8 +13,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.realisticdismemberment.adapter.AdapterRegistry;
 import net.realisticdismemberment.adapter.CreatureAdapter;
@@ -22,14 +20,8 @@ import net.realisticdismemberment.behavior.BehaviorController;
 import net.realisticdismemberment.bodypart.BodyPart;
 import net.realisticdismemberment.bodypart.BodyState;
 import net.realisticdismemberment.core.BodyStates;
-import net.realisticdismemberment.core.DamageProcessor;
 import net.realisticdismemberment.core.DismembermentCore;
-import net.realisticdismemberment.core.InjuryOutcome;
 import net.realisticdismemberment.detached.DetachedPartTracker;
-import net.realisticdismemberment.hit.AttackType;
-import net.realisticdismemberment.hit.BodyFrame;
-import net.realisticdismemberment.hit.HitInfo;
-import net.realisticdismemberment.hit.HitShape;
 
 /**
  * {@code /dismemberment status|sever|heal|count}: inspection and testing tools for operators.

@@ -114,11 +114,11 @@ public class DetachedPartEntity extends Entity implements IEntityWithComplexSpaw
 
         double impulse = DismembermentConfig.DETACHED_IMPULSE.get();
         Vec3 dir = hit.direction().lengthSqr() > 1.0E-4 ? hit.direction().normalize() : new Vec3(0, 0, 0);
-        double speed = (0.18 + 0.08 * Math.min(hit.force(), 4.0F)) * impulse;
+        double speed = (0.07 + 0.05 * Math.min(hit.force(), 4.0F)) * impulse;
         var random = level.getRandom();
         Vec3 velocity = new Vec3(
                 dir.x * speed + (random.nextDouble() - 0.5) * 0.08,
-                0.22 * impulse + Math.max(0.0, dir.y) * speed + random.nextDouble() * 0.08,
+                0.16 * impulse + Math.max(0.0, dir.y) * speed + random.nextDouble() * 0.06,
                 dir.z * speed + (random.nextDouble() - 0.5) * 0.08);
         // a falling body adds its own motion
         part.setDeltaMovement(velocity.add(source.getDeltaMovement().scale(0.5)));
@@ -227,6 +227,8 @@ public class DetachedPartEntity extends Entity implements IEntityWithComplexSpaw
             motion = motion.add(0.0, -GRAVITY, 0.0);
         }
         Vec3 intended = motion;
+        // Entity.move only zeroes colliding components of the stored velocity, so store the new velocity first
+        this.setDeltaMovement(motion);
         this.move(MoverType.SELF, motion);
         Vec3 actual = this.getDeltaMovement();
 
@@ -274,11 +276,13 @@ public class DetachedPartEntity extends Entity implements IEntityWithComplexSpaw
             this.spinPitch *= 0.5F;
             this.spinYaw *= 0.5F;
             this.spinRoll *= 0.5F;
-            this.pitch = approachFlat(this.pitch);
             this.roll = approachFlat(this.roll);
             if (this.rootPart == BodyPart.NECK || this.rootPart == BodyPart.HEAD) {
-                // a head comes to rest upright or on its side, never balanced on its neck
-                this.pitch = Mth.approachDegrees(this.pitch, Math.round(this.pitch / 90.0F) * 90.0F, 6.0F);
+                // a head (a cube) may rest on any face
+                this.pitch = approachFlat(this.pitch);
+            } else {
+                // a limb is long: it ends up lying along the ground, never standing on its cut end
+                this.pitch = Mth.approachDegrees(this.pitch, Math.round((this.pitch - 90.0F) / 180.0F) * 180.0F + 90.0F, 8.0F);
             }
         } else {
             this.resting = false;

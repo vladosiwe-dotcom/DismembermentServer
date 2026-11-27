@@ -162,7 +162,7 @@ public final class LivingBodyRenderer {
             }
             // children of a hidden part that are not cut off themselves are still drawn in full
             for (Map.Entry<String, ModelPart> child : entry.part.children.entrySet()) {
-                if (!plan.entries.containsKey(child.getKey())) {
+                if (!entry.childrenRemoved && !plan.entries.containsKey(child.getKey())) {
                     child.getValue().render(poseStack, skin, light, overlay);
                 }
             }
