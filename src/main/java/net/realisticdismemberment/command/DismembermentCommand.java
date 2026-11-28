@@ -64,6 +64,9 @@ public final class DismembermentCommand {
             if (adapter.layout(target).has(part)) {
                 sb.append("\n  ").append(part.id()).append(": ").append(state.condition(part))
                         .append(String.format(" %.0f%%", state.healthRatio(part) * 100.0F));
+                if (state.stuck(part) > 0) {
+                    sb.append(", arrows: ").append(state.stuck(part));
+                }
             }
         }
         sb.append("\n  prone: ").append(BehaviorController.isProne(target));

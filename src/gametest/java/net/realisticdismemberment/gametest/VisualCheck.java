@@ -197,6 +197,23 @@ public final class VisualCheck {
                         }
                     }
                 }
+                if (step.screenshot() != null && CORE) {
+                    for (var entity : mc.level.entitiesForRendering()) {
+                        if (entity instanceof net.minecraft.world.entity.LivingEntity living && !(living instanceof net.minecraft.world.entity.player.Player)) {
+                            var server = mc.getSingleplayerServer().overworld().getEntity(living.getUUID());
+                            var serverState = server instanceof net.minecraft.world.entity.LivingEntity l ? net.realisticdismemberment.core.BodyStates.peek(l) : null;
+                            var clientState = net.realisticdismemberment.core.BodyStates.peek(living);
+                            StringBuilder sb = new StringBuilder();
+                            for (var part : net.realisticdismemberment.bodypart.BodyPart.values()) {
+                                if (serverState != null && serverState.stuck(part) > 0) {
+                                    sb.append(part.id()).append('=').append(serverState.stuck(part))
+                                            .append("/client ").append(clientState == null ? 0 : clientState.stuck(part)).append(' ');
+                                }
+                            }
+                            RealisticDismemberment.LOGGER.info("Visual check {} {} at {} stuck arrows: {}", step.screenshot(), living.getTags(), living.position(), sb);
+                        }
+                    }
+                }
                 if (step.screenshot() != null) {
                     for (var entity : mc.level.entitiesForRendering()) {
                         if (entity instanceof net.realisticdismemberment.detached.DetachedPartEntity part) {

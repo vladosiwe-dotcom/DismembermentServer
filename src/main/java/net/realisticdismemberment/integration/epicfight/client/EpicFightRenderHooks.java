@@ -63,6 +63,52 @@ public final class EpicFightRenderHooks {
         if (ClientConfig.HIDE_SEVERED_PARTS.get()) {
             hideAndCap(event, mesh, humanoid, entity, state);
         }
+        float separation = net.realisticdismemberment.client.fx.DecapitationAnimations.progress(entity, event.getPartialTicks());
+        if (separation >= 0.0F) {
+            tiltHead(event, entity, separation);
+        }
+    }
+
+    /**
+     * Decapitation under Epic Fight: the renderer has already computed the armature's pose matrices when this event
+     * fires and skins the mesh with them afterwards, so turning the head joint's matrices about the neck tilts the
+     * head (and everything parented to it) off the body. Model space: +Y up, +Z the way the creature faces, -X its
+     * right. The matrices are recomputed every frame, so nothing has to be undone.
+     */
+    private static void tiltHead(PrepareModelEvent event, LivingEntity entity, float progress) {
+        Armature armature = event.getEntityPatch().getArmature();
+        if (armature == null) {
+            return;
+        }
+        Joint head = armature.searchJointByName("Head");
+        if (head == null) {
+            return;
+        }
+        Pose pose = event.getEntityPatch().getAnimator().getPose(event.getPartialTicks());
+        Vec3 neck = OpenMatrix4f.transform(armature.getBoundTransformFor(pose, head), Vec3.ZERO);
+        Vec3 dir = net.realisticdismemberment.client.fx.DecapitationAnimations.direction(entity);
+        float yaw = entity.yBodyRot * net.minecraft.util.Mth.DEG_TO_RAD;
+        float forward = (float) (dir.x * -net.minecraft.util.Mth.sin(yaw) + dir.z * net.minecraft.util.Mth.cos(yaw));
+        float right = (float) (dir.x * -net.minecraft.util.Mth.cos(yaw) + dir.z * -net.minecraft.util.Mth.sin(yaw));
+        float eased = progress * progress;
+        float angle = eased * 70.0F;
+        OpenMatrix4f tilt = OpenMatrix4f.createTranslation((float) neck.x - right * eased * 0.15F, (float) neck.y - eased * 0.1F,
+                (float) neck.z + forward * eased * 0.15F);
+        tilt = OpenMatrix4f.mul(tilt, OpenMatrix4f.createRotatorDeg(forward * angle, yesman.epicfight.api.utils.math.Vec3f.X_AXIS), null);
+        tilt = OpenMatrix4f.mul(tilt, OpenMatrix4f.createRotatorDeg(right * angle, yesman.epicfight.api.utils.math.Vec3f.Z_AXIS), null);
+        tilt = OpenMatrix4f.mul(tilt, OpenMatrix4f.createTranslation((float) -neck.x, (float) -neck.y, (float) -neck.z), null);
+        OpenMatrix4f[] matrices = armature.getPoseMatrices();
+        List<Joint> subtree = new ArrayList<>();
+        subtree.add(head);
+        for (int i = 0; i < subtree.size(); i++) {
+            subtree.addAll(subtree.get(i).getSubJoints());
+        }
+        for (Joint joint : subtree) {
+            int id = joint.getId();
+            if (id >= 0 && id < matrices.length) {
+                matrices[id] = OpenMatrix4f.mul(tilt, matrices[id], null);
+            }
+        }
     }
 
     /**
