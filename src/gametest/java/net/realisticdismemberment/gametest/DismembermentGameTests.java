@@ -61,6 +61,27 @@ public final class DismembermentGameTests {
         return zombie;
     }
 
+    /**
+     * Severing is never guaranteed (at most 90% per blow), so tests that need a cut repeat the same aimed blow on
+     * fresh zombies. Every attempt must strike the expected part; at least one must cut it off.
+     */
+    private static Zombie untilSevered(GameTestHelper helper, BodyPart expected, java.util.function.Function<Zombie, Void> strike) {
+        StringBuilder log = new StringBuilder();
+        for (int attempt = 1; attempt <= 12; attempt++) {
+            Zombie zombie = zombieFacingSouth(helper);
+            strike.apply(zombie);
+            BodyState state = BodyStates.get(zombie);
+            helper.assertTrue(state.healthRatio(expected) < 1.0F || state.isSevered(expected),
+                    "attempt " + attempt + " must strike " + expected.id() + ": " + describe(state));
+            if (state.isSevered(expected)) {
+                return zombie;
+            }
+            log.append(attempt).append(':').append(state.condition(expected)).append(' ');
+            zombie.discard();
+        }
+        throw new net.minecraft.gametest.framework.GameTestAssertException(expected.id() + " never severed in 12 aimed blows: " + log);
+    }
+
     private static String describe(BodyState state) {
         StringBuilder sb = new StringBuilder();
         for (BodyPart part : BodyPart.values()) {
@@ -73,28 +94,27 @@ public final class DismembermentGameTests {
     @GameTest(template = ARENA, timeoutTicks = 60)
     public static void swordSeversAimedArm(GameTestHelper helper) {
         deterministic();
-        Zombie zombie = zombieFacingSouth(helper);
-        zombie.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
-        zombie.setDropChance(EquipmentSlot.MAINHAND, 2.0F);
-        Vec3 z = zombie.position();
-
-        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
-        // the zombie faces +Z, so its right side is -X
-        player.moveTo(z.x - 1.6, z.y, z.z, 0.0F, 0.0F);
-        player.lookAt(EntityAnchorArgument.Anchor.EYES, new Vec3(z.x - 0.37, z.y + 1.3, z.z));
-        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_SWORD));
-
-        zombie.hurt(player.damageSources().playerAttack(player), 12.0F);
+        Zombie zombie = untilSevered(helper, BodyPart.RIGHT_ARM, z0 -> {
+            z0.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
+            z0.setDropChance(EquipmentSlot.MAINHAND, 2.0F);
+            Vec3 z = z0.position();
+            Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+            // the zombie faces +Z, so its right side is -X
+            player.moveTo(z.x - 1.6, z.y, z.z, 0.0F, 0.0F);
+            player.lookAt(EntityAnchorArgument.Anchor.EYES, new Vec3(z.x - 0.37, z.y + 1.3, z.z));
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_SWORD));
+            z0.hurt(player.damageSources().playerAttack(player), 12.0F);
+            player.discard();
+            return null;
+        });
         BodyState state = BodyStates.get(zombie);
-        helper.assertTrue(state.isSevered(BodyPart.RIGHT_ARM), "right arm should be severed: " + describe(state));
         helper.assertTrue(!state.isMissing(BodyPart.LEFT_ARM) && !state.isMissing(BodyPart.HEAD), "other parts must stay: " + describe(state));
         helper.assertTrue(zombie.getMainHandItem().isEmpty(), "the severed hand still holds the sword");
         helper.assertTrue(zombie.isLeftHanded(), "the zombie should switch to its remaining (left) arm");
-        player.discard();
         helper.succeedWhen(() -> {
-            AABB area = new AABB(helper.absolutePos(net.minecraft.core.BlockPos.ZERO)).inflate(12);
+            AABB area = helper.getBounds().inflate(2);
             List<DetachedPartEntity> parts = helper.getLevel().getEntitiesOfClass(DetachedPartEntity.class, area);
-            helper.assertTrue(parts.stream().anyMatch(p -> p.rootPart() == BodyPart.RIGHT_ARM
+            helper.assertTrue(parts.stream().anyMatch(p -> p.rootPart() == BodyPart.RIGHT_ARM && p.sourceEntityId() == zombie.getId()
                     && p.segments().contains(BodyPart.RIGHT_FOREARM)), "a detached right arm with its forearm must exist");
             helper.assertTrue(!helper.getLevel().getEntitiesOfClass(ItemEntity.class, area, e -> e.getItem().is(Items.IRON_SWORD)).isEmpty(),
                     "the sword should have dropped");
@@ -105,15 +125,19 @@ public final class DismembermentGameTests {
     @GameTest(template = ARENA, timeoutTicks = 40)
     public static void lowSwingSeversForearmOnly(GameTestHelper helper) {
         deterministic();
-        Zombie zombie = zombieFacingSouth(helper);
-        Vec3 z = zombie.position();
-        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
-        player.moveTo(z.x - 1.6, z.y, z.z, 0.0F, 0.0F);
-        player.lookAt(EntityAnchorArgument.Anchor.EYES, new Vec3(z.x - 0.37, z.y + 0.85, z.z));
-        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
-        zombie.hurt(player.damageSources().playerAttack(player), 12.0F);
+        Zombie zombie = untilSevered(helper, BodyPart.RIGHT_FOREARM, z0 -> {
+            Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+            // zombies hold their arms straight forward: the forearm is in front of the body at shoulder height
+            Vec3 forearm = net.realisticdismemberment.hit.BodyFrame.of(z0, net.realisticdismemberment.bodypart.BodyLayout.BIPED_ARMS_FORWARD, false)
+                    .zoneCenter(BodyPart.RIGHT_FOREARM);
+            player.moveTo(forearm.x - 1.6, forearm.y - player.getEyeHeight(), forearm.z, 0.0F, 0.0F);
+            player.lookAt(EntityAnchorArgument.Anchor.EYES, forearm);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+            z0.hurt(player.damageSources().playerAttack(player), 12.0F);
+            player.discard();
+            return null;
+        });
         BodyState state = BodyStates.get(zombie);
-        player.discard();
         helper.assertTrue(state.isSevered(BodyPart.RIGHT_FOREARM) && !state.isSevered(BodyPart.RIGHT_ARM),
                 "only the right forearm should be severed: " + describe(state));
         helper.succeed();
@@ -181,9 +205,11 @@ public final class DismembermentGameTests {
         helper.succeedWhen(() -> {
             helper.assertTrue(zombie.isRemoved(), "a decapitated zombie must die and be removed after its death animation, health="
                     + zombie.getHealth() + " deathTime=" + zombie.deathTime);
-            AABB area = new AABB(helper.absolutePos(net.minecraft.core.BlockPos.ZERO)).inflate(12);
+            AABB area = helper.getBounds().inflate(2);
             helper.assertTrue(helper.getLevel().getEntitiesOfClass(DetachedPartEntity.class, area, p -> p.rootPart() == BodyPart.NECK
-                    && p.segments().contains(BodyPart.HEAD)).size() == 1, "exactly one detached head");
+                    && p.segments().contains(BodyPart.HEAD) && p.sourceEntityId() == zombie.getId()).size() == 1, "exactly one detached head, found "
+                    + helper.getLevel().getEntitiesOfClass(DetachedPartEntity.class, area, p -> p.sourceEntityId() == zombie.getId()).stream()
+                    .map(p -> p.rootPart() + "" + p.segments()).toList());
         });
     }
 
@@ -191,18 +217,29 @@ public final class DismembermentGameTests {
     @GameTest(template = ARENA, timeoutTicks = 40)
     public static void slashToNeckDecapitates(GameTestHelper helper) {
         deterministic();
-        Zombie zombie = zombieFacingSouth(helper);
-        Vec3 z = zombie.position();
-        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
-        // straight from the front at neck height (22.5..25.5 model px of 32)
-        double neckY = z.y + 24.0 / 32.0 * zombie.getBbHeight();
-        player.moveTo(z.x, neckY - player.getEyeHeight(), z.z + 1.5, 180.0F, 0.0F);
-        player.lookAt(EntityAnchorArgument.Anchor.EYES, new Vec3(z.x, neckY, z.z));
-        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
-        zombie.hurt(player.damageSources().playerAttack(player), 10.0F);
-        player.discard();
-        BodyState state = BodyStates.get(zombie);
-        helper.assertTrue(state.isSevered(BodyPart.NECK), "neck should be cut: " + describe(state));
+        boolean killing = DismembermentConfig.KILLING_BLOW_DISMEMBERMENT.get();
+        DismembermentConfig.KILLING_BLOW_DISMEMBERMENT.set(false); // the neck must come off by damage, not as a finishing blow
+        Zombie zombie;
+        try {
+            zombie = untilSevered(helper, BodyPart.NECK, z0 -> {
+                Vec3 z = z0.position();
+                Player player = helper.makeMockPlayer(GameType.SURVIVAL);
+                // straight from the front at neck height (22.5..25.5 model px of 32)
+                double neckY = z.y + 24.0 / 32.0 * z0.getBbHeight();
+                player.moveTo(z.x, neckY - player.getEyeHeight(), z.z + 1.5, 180.0F, 0.0F);
+                player.lookAt(EntityAnchorArgument.Anchor.EYES, new Vec3(z.x, neckY, z.z));
+                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_AXE));
+                // the neck must first be critically damaged: blows accumulate
+                for (int i = 0; i < 3 && !BodyStates.get(z0).isSevered(BodyPart.NECK) && z0.isAlive(); i++) {
+                    z0.invulnerableTime = 0;
+                    z0.hurt(player.damageSources().playerAttack(player), 6.0F);
+                }
+                player.discard();
+                return null;
+            });
+        } finally {
+            DismembermentConfig.KILLING_BLOW_DISMEMBERMENT.set(killing);
+        }
         helper.succeedWhen(() -> helper.assertTrue(zombie.isRemoved() && zombie.getHealth() == 0.0F,
                 "decapitated zombie must die normally, health=" + zombie.getHealth()));
     }
@@ -282,7 +319,7 @@ public final class DismembermentGameTests {
     public static void detachedPartFallsAndRests(GameTestHelper helper) {
         Zombie zombie = zombieFacingSouth(helper);
         DismembermentApi.sever(zombie, BodyPart.LEFT_ARM, null);
-        AABB area = new AABB(helper.absolutePos(net.minecraft.core.BlockPos.ZERO)).inflate(12);
+        AABB area = helper.getBounds().inflate(2);
         helper.succeedWhen(() -> {
             List<DetachedPartEntity> parts = helper.getLevel().getEntitiesOfClass(DetachedPartEntity.class, area);
             helper.assertTrue(parts.size() == 1, "one part expected, found " + parts.size());

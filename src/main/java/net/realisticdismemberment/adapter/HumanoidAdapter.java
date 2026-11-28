@@ -16,6 +16,7 @@ public final class HumanoidAdapter implements CreatureAdapter {
     private final BodyLayout layout;
     private final Function<LivingEntity, BloodType> blood;
     private final boolean armlessAttack;
+    private final net.minecraft.resources.ResourceLocation profile;
 
     private HumanoidAdapter(Builder builder) {
         this.id = builder.id;
@@ -25,6 +26,12 @@ public final class HumanoidAdapter implements CreatureAdapter {
         this.layout = builder.layout;
         this.blood = builder.blood;
         this.armlessAttack = builder.armlessAttack;
+        this.profile = builder.profile;
+    }
+
+    @Override
+    public net.minecraft.resources.ResourceLocation anatomyProfile(LivingEntity entity) {
+        return this.profile;
     }
 
     @Override
@@ -69,6 +76,12 @@ public final class HumanoidAdapter implements CreatureAdapter {
         private BodyLayout layout = BodyLayout.BIPED;
         private Function<LivingEntity, BloodType> blood = e -> BloodType.RED;
         private boolean armlessAttack;
+        private net.minecraft.resources.ResourceLocation profile = net.realisticdismemberment.anatomy.AnatomyProfiles.HUMANOID;
+
+        public Builder profile(net.minecraft.resources.ResourceLocation profile) {
+            this.profile = profile;
+            return this;
+        }
 
         private Builder(ResourceLocation id, Predicate<LivingEntity> predicate) {
             this.id = id;

@@ -25,7 +25,7 @@ public interface CreatureAdapter {
 
     /** Whether the given segment may ever be cut off for this creature. */
     default boolean canSever(LivingEntity entity, BodyPart part) {
-        return part.severable() && this.layout(entity).has(part);
+        return part.severable() && this.layout(entity).has(part) && this.anatomy(entity).statsOrDefault(part).severable();
     }
 
     /** Losing a vital part kills the creature. */
@@ -44,6 +44,17 @@ public interface CreatureAdapter {
     }
 
     BloodType bloodType(LivingEntity entity);
+
+    /** Default anatomy profile id; data packs may assign another one per creature type. */
+    default net.minecraft.resources.ResourceLocation anatomyProfile(LivingEntity entity) {
+        return net.realisticdismemberment.anatomy.AnatomyProfiles.HUMANOID;
+    }
+
+    /** The anatomy profile this creature actually uses (data-pack override first). */
+    default net.realisticdismemberment.anatomy.AnatomyProfile anatomy(LivingEntity entity) {
+        net.minecraft.resources.ResourceLocation override = net.realisticdismemberment.anatomy.AnatomyProfiles.overrideFor(entity);
+        return net.realisticdismemberment.anatomy.AnatomyProfiles.get(override != null ? override : this.anatomyProfile(entity));
+    }
 
     /** False for fallback adapters: zones affect damage only, the creature model is never modified. */
     default boolean supportsDismemberment() {

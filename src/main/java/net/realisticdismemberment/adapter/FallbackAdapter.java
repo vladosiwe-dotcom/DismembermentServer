@@ -60,7 +60,21 @@ public final class FallbackAdapter implements CreatureAdapter {
 
     @Override
     public BloodType bloodType(LivingEntity entity) {
+        if (entity instanceof net.minecraft.world.entity.animal.IronGolem) {
+            return BloodType.METAL;
+        }
+        if (entity instanceof net.minecraft.world.entity.animal.SnowGolem) {
+            return BloodType.SNOW;
+        }
+        if (entity.getType().is(net.minecraft.tags.EntityTypeTags.SKELETONS)) {
+            return BloodType.BONE;
+        }
         return entity.getType().is(net.minecraft.tags.EntityTypeTags.UNDEAD) ? BloodType.ROTTEN : BloodType.RED;
+    }
+
+    @Override
+    public ResourceLocation anatomyProfile(LivingEntity entity) {
+        return net.realisticdismemberment.anatomy.AnatomyProfiles.FALLBACK;
     }
 
     @Override

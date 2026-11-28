@@ -1,7 +1,7 @@
 package net.realisticdismemberment.hit;
 
 /** Physical character of a blow; decides whether it cuts, crushes or punctures. */
-public enum AttackType {
+public enum AttackType implements net.minecraft.util.StringRepresentable {
     /** Edged weapons: swords, axes, scythes. The only type that severs reliably. */
     SLASH(1.15F, 1.0F),
     /** Points: arrows, tridents, spears, daggers. High local damage, almost never severs. */
@@ -29,6 +29,13 @@ public enum AttackType {
     /** Multiplier applied to the configured sever chance. */
     public float severFactor() {
         return this.severFactor;
+    }
+
+    public static final com.mojang.serialization.Codec<AttackType> CODEC = net.minecraft.util.StringRepresentable.fromEnum(AttackType::values);
+
+    @Override
+    public String getSerializedName() {
+        return this.name().toLowerCase(java.util.Locale.ROOT);
     }
 
     public boolean isPhysical() {

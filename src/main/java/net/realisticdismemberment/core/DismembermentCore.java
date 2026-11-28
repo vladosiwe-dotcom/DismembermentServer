@@ -40,7 +40,7 @@ import org.jetbrains.annotations.Nullable;
  * Everything runs on the logical server; clients only receive results.
  */
 public final class DismembermentCore {
-    private record PendingHit(HitInfo hit, CreatureAdapter adapter, long gameTime) {}
+    private record PendingHit(HitInfo hit, CreatureAdapter adapter, long gameTime, @Nullable Entity projectile) {}
 
     private record PendingFatal(LivingEntity target, @Nullable Entity attacker) {}
 
@@ -83,7 +83,9 @@ public final class DismembermentCore {
         if (DismembermentConfig.ZONE_DAMAGE_MULTIPLIERS.get() && hit.shape() == net.realisticdismemberment.hit.HitShape.POINT) {
             event.setAmount(event.getAmount() * zoneMultiplier(hit.part()));
         }
-        PENDING.put(target, new PendingHit(hit, adapter, target.level().getGameTime()));
+        Entity direct = event.getSource().getDirectEntity();
+        Entity projectile = direct instanceof net.minecraft.world.entity.projectile.Projectile ? direct : null;
+        PENDING.put(target, new PendingHit(hit, adapter, target.level().getGameTime(), projectile));
     }
 
     @SubscribeEvent
@@ -96,7 +98,7 @@ public final class DismembermentCore {
         if (pending == null || pending.gameTime() != target.level().getGameTime()) {
             return;
         }
-        DamageProcessor.apply(target, pending.adapter(), pending.hit(), event.getNewDamage());
+        DamageProcessor.apply(target, pending.adapter(), pending.hit(), event.getNewDamage(), pending.projectile());
     }
 
     public static float zoneMultiplier(BodyPart part) {
@@ -212,11 +214,15 @@ public final class DismembermentCore {
         if (damaged.isEmpty()) {
             return;
         }
-        float maxHealth = Math.max(1.0F, living.getMaxHealth());
         float multiplier = DismembermentConfig.PART_HEALTH_MULTIPLIER.get().floatValue();
+        CreatureAdapter healAdapter = AdapterRegistry.find(living);
+        if (healAdapter == null) {
+            return;
+        }
+        var anatomy = healAdapter.anatomy(living);
         int before = state.revision();
         for (BodyPart part : damaged) {
-            float partMax = Math.max(1.0F, maxHealth * part.healthFraction() * multiplier);
+            float partMax = anatomy.partMaxHealth(living, part, multiplier);
             state.setHealthRatio(part, state.healthRatio(part) + pool / damaged.size() / partMax);
         }
         if (state.revision() != before) {

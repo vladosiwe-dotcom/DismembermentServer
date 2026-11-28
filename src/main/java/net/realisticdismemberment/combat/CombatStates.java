@@ -81,7 +81,7 @@ public final class CombatStates {
         if (body != null && !body.isPristine()) {
             CreatureAdapter adapter = AdapterRegistry.find(entity);
             boolean dismemberable = adapter != null && adapter.supportsDismemberment();
-            if (dismemberable && adapter.canCrawl() && LimbFunction.workingLegs(body) == 0) {
+            if (dismemberable && adapter.canCrawl() && LimbFunction.workingLegs(body) == 0 && DismembermentConfig.CRAWLING_ENABLED.get()) {
                 set.add(CombatState.CRAWLING);
             }
             if (dismemberable && hasDisabledLimb(body)) {

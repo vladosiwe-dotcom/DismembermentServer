@@ -128,6 +128,14 @@ public class DetachedPartEntity extends Entity implements IEntityWithComplexSpaw
         part.spinPitch = spin * (random.nextBoolean() ? 1 : -1);
         part.spinYaw = (random.nextFloat() - 0.5F) * spin * 0.6F;
         part.spinRoll = (random.nextFloat() - 0.5F) * spin;
+        if (!DismembermentConfig.PART_PHYSICS.get()) {
+            // no physics: the piece just drops and lies down
+            part.setDeltaMovement(0.0, 0.0, 0.0);
+            part.spinPitch = 0.0F;
+            part.spinYaw = 0.0F;
+            part.spinRoll = 0.0F;
+            part.pitch = 90.0F;
+        }
         part.syncPrev();
 
         level.addFreshEntity(part);
@@ -260,6 +268,12 @@ public class DetachedPartEntity extends Entity implements IEntityWithComplexSpaw
             vx *= GROUND_FRICTION;
             vz *= GROUND_FRICTION;
         }
+        if (!DismembermentConfig.PART_PHYSICS.get()) {
+            bounced = false;
+            vx = 0.0;
+            vz = 0.0;
+            vy = Math.min(vy, 0.0);
+        }
         this.setDeltaMovement(vx * AIR_DRAG, vy * AIR_DRAG, vz * AIR_DRAG);
 
         if (bounced) {
@@ -311,6 +325,15 @@ public class DetachedPartEntity extends Entity implements IEntityWithComplexSpaw
     @Override
     public boolean isAttackable() {
         return true;
+    }
+
+    /**
+     * Projectiles fly past cut-off pieces: a projectile that just cut an arm off must not stop on that same arm
+     * tumbling in front of it.
+     */
+    @Override
+    public boolean canBeHitByProjectile() {
+        return false;
     }
 
     /** Hitting a lying part kicks it around. */

@@ -28,14 +28,17 @@ public final class BodyFrame {
     private final float blocksPerPixel;
     private final boolean prone;
     private final BodyLayout layout;
+    /** The layout's zones, moved to where the limbs are in the current walking animation. */
+    private final java.util.List<PartZone> zones;
 
-    private BodyFrame(Vec3 origin, Vec3 right, Vec3 forward, float blocksPerPixel, boolean prone, BodyLayout layout) {
+    private BodyFrame(Vec3 origin, Vec3 right, Vec3 forward, float blocksPerPixel, boolean prone, BodyLayout layout, java.util.List<PartZone> zones) {
         this.origin = origin;
         this.right = right;
         this.forward = forward;
         this.blocksPerPixel = blocksPerPixel;
         this.prone = prone;
         this.layout = layout;
+        this.zones = zones;
     }
 
     public static BodyFrame of(LivingEntity entity, BodyLayout layout, boolean prone) {
@@ -44,7 +47,52 @@ public final class BodyFrame {
         Vec3 right = new Vec3(-Mth.cos(yaw), 0.0, -Mth.sin(yaw));
         float standingHeight = entity.getType().getDimensions().height() * entity.getScale();
         float blocksPerPixel = standingHeight / layout.modelHeight();
-        return new BodyFrame(entity.position(), right, forward, blocksPerPixel, prone, layout);
+        java.util.List<PartZone> zones = prone ? layout.zones()
+                : animate(layout, entity.walkAnimation.position(), Math.min(1.0F, entity.walkAnimation.speed()));
+        return new BodyFrame(entity.position(), right, forward, blocksPerPixel, prone, layout, zones);
+    }
+
+    /**
+     * Moves limb zones the way the vanilla models swing the limbs while walking (HumanoidModel/VillagerModel:
+     * {@code xRot = cos(position * 0.6662 [+ PI]) * amplitude * speed}). A positive angle moves the far end backwards.
+     */
+    static java.util.List<PartZone> animate(BodyLayout layout, float position, float speed) {
+        if (speed < 0.01F || (layout.legSwing() <= 0.0F && layout.armSwing() <= 0.0F)) {
+            return layout.zones();
+        }
+        java.util.List<PartZone> moved = new java.util.ArrayList<>(layout.zones().size());
+        for (PartZone zone : layout.zones()) {
+            BodyPart part = zone.part();
+            boolean leg = part.kind() == BodyPart.Kind.LEG;
+            boolean arm = part.kind() == BodyPart.Kind.ARM;
+            float amplitude = leg ? layout.legSwing() : arm ? layout.armSwing() : 0.0F;
+            if (amplitude <= 0.0F) {
+                moved.add(zone);
+                continue;
+            }
+            float phase = part.side() == BodyPart.Side.RIGHT ? 0.0F : Mth.PI;
+            if (arm) {
+                phase += Mth.PI; // arms swing against the legs on the same side
+            }
+            float angle = Mth.cos(position * 0.6662F + phase) * amplitude * speed;
+            float pivotY = leg ? 12.0F : 22.0F;
+            float distance = pivotY - zone.centerY();
+            float newCenterY = pivotY - distance * Mth.cos(angle);
+            float newCenterZ = zone.centerZ() - distance * Mth.sin(angle);
+            float dy = newCenterY - zone.centerY();
+            float dz = newCenterZ - zone.centerZ();
+            moved.add(new PartZone(part, zone.minX(), zone.minY() + dy, zone.minZ() + dz, zone.maxX(), zone.maxY() + dy, zone.maxZ() + dz));
+        }
+        return java.util.List.copyOf(moved);
+    }
+
+    private PartZone zoneOf(BodyPart part) {
+        for (PartZone zone : this.zones) {
+            if (zone.part() == part) {
+                return zone;
+            }
+        }
+        return null;
     }
 
     public float blocksPerPixel() {
@@ -88,9 +136,9 @@ public final class BodyFrame {
     }
 
     public Vec3 zoneCenter(BodyPart part) {
-        PartZone zone = this.layout.zone(part);
+        PartZone zone = this.zoneOf(part);
         if (zone == null) {
-            zone = this.layout.zone(BodyPart.TORSO);
+            zone = this.zoneOf(BodyPart.TORSO);
         }
         return this.toWorld(zone.centerX(), zone.centerY(), zone.centerZ());
     }
@@ -106,7 +154,7 @@ public final class BodyFrame {
         BodyPart best = null;
         float bestT = Float.POSITIVE_INFINITY;
         float neckT = Float.NaN;
-        for (PartZone zone : this.layout.zones()) {
+        for (PartZone zone : this.zones) {
             if (missing.contains(zone.part())) {
                 continue;
             }
@@ -141,7 +189,7 @@ public final class BodyFrame {
         double length = delta.length();
         if (length < 1.0E-6) {
             float[] p = this.toModel(from);
-            for (PartZone zone : this.layout.zones()) {
+            for (PartZone zone : this.zones) {
                 if (!missing.contains(zone.part()) && zone.inflate(ZONE_TOLERANCE_PX).distanceSq(p[0], p[1], p[2]) <= 0.0F) {
                     return new SegmentHit(zone.part(), 0.0F);
                 }
@@ -154,7 +202,7 @@ public final class BodyFrame {
         BodyPart best = null;
         float bestT = Float.POSITIVE_INFINITY;
         float neckT = Float.NaN;
-        for (PartZone zone : this.layout.zones()) {
+        for (PartZone zone : this.zones) {
             if (missing.contains(zone.part())) {
                 continue;
             }
@@ -184,7 +232,7 @@ public final class BodyFrame {
         float[] p = this.toModel(point);
         BodyPart best = BodyPart.TORSO;
         float bestDist = Float.POSITIVE_INFINITY;
-        for (PartZone zone : this.layout.zones()) {
+        for (PartZone zone : this.zones) {
             if (missing.contains(zone.part())) {
                 continue;
             }
@@ -209,7 +257,7 @@ public final class BodyFrame {
 
     /** Point where the ray enters the given zone, or the zone centre. */
     public Vec3 entryPoint(BodyPart part, Vec3 rayOrigin, Vec3 rayDir) {
-        PartZone zone = this.layout.zone(part);
+        PartZone zone = this.zoneOf(part);
         if (zone == null) {
             return this.zoneCenter(BodyPart.TORSO);
         }

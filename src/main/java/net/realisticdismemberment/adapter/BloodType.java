@@ -11,6 +11,10 @@ public enum BloodType {
     BONE(0.85F, 0.84F, 0.78F),
     /** Wither skeletons and similar charred bones. */
     ASH(0.16F, 0.16F, 0.16F),
+    /** Iron golems and other constructs: metal fragments and sparks. */
+    METAL(0.62F, 0.62F, 0.66F),
+    /** Snow golems: snow. */
+    SNOW(0.96F, 0.97F, 1.0F),
     NONE(0.0F, 0.0F, 0.0F);
 
     public final float r;

@@ -127,7 +127,7 @@ public final class MobCoverageGameTests {
     @GameTest(template = ARENA, timeoutTicks = 40)
     public static void everySeverablePartOnEveryMob(GameTestHelper helper) {
         List<String> failures = new ArrayList<>();
-        AABB area = new AABB(helper.absolutePos(net.minecraft.core.BlockPos.ZERO)).inflate(16);
+        AABB area = helper.getBounds().inflate(2);
         DECAPITATED.clear();
         int checked = 0;
         for (EntityType<? extends Mob> type : MOBS) {
@@ -192,7 +192,7 @@ public final class MobCoverageGameTests {
     @GameTest(template = ARENA, timeoutTicks = 40)
     public static void repeatedDismemberment(GameTestHelper helper) {
         Mob zombie = spawn(helper, EntityType.ZOMBIE);
-        AABB area = new AABB(helper.absolutePos(net.minecraft.core.BlockPos.ZERO)).inflate(16);
+        AABB area = helper.getBounds().inflate(2);
         helper.assertTrue(DismembermentApi.sever(zombie, BodyPart.LEFT_FOREARM, null), "first cut");
         helper.assertTrue(DismembermentApi.sever(zombie, BodyPart.LEFT_ARM, null), "second cut");
         helper.assertTrue(!DismembermentApi.sever(zombie, BodyPart.LEFT_ARM, null), "the arm is already gone");
@@ -212,21 +212,37 @@ public final class MobCoverageGameTests {
         helper.succeed();
     }
 
-    /** Crushing the head kills even when the creature still has health left. */
-    @GameTest(template = ARENA, timeoutTicks = 40)
+    /**
+     * Crushing the head kills even when the creature still has health left, but only after damage accumulates:
+     * a single blow is never enough (no one-shots from head hits).
+     */
+    @GameTest(template = ARENA, timeoutTicks = 60)
     public static void headDestructionKills(GameTestHelper helper) {
-        DismembermentConfig.SEVER_CHANCE.set(1.0);
+        DismembermentConfig.KILLING_BLOW_DISMEMBERMENT.set(false);
         Mob zombie = spawn(helper, EntityType.ZOMBIE);
+        // plenty of health, so the creature itself survives the blows and only the head can kill it
+        zombie.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(200.0);
+        zombie.setHealth(200.0F);
         Vec3 z = zombie.position();
         Player player = helper.makeMockPlayer(GameType.SURVIVAL);
         double headY = z.y + 28.0 / 32.0 * zombie.getBbHeight();
         player.moveTo(z.x, headY - player.getEyeHeight(), z.z + 1.6, 180.0F, 0.0F);
         player.lookAt(EntityAnchorArgument.Anchor.EYES, new Vec3(z.x, headY, z.z));
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
-        zombie.hurt(player.damageSources().playerAttack(player), 6.0F);
         BodyState state = BodyStates.get(zombie);
-        helper.assertTrue(state.condition(BodyPart.HEAD).isLost(), "the head should be destroyed");
-        helper.assertTrue(zombie.getHealth() > 0.0F, "the blow alone must not have been lethal, health " + zombie.getHealth());
+        zombie.hurt(player.damageSources().playerAttack(player), 6.0F);
+        helper.assertTrue(!state.condition(BodyPart.HEAD).isLost(), "one blow must not destroy the head: " + state.healthRatio(BodyPart.HEAD));
+        int blows = 1;
+        while (!state.condition(BodyPart.HEAD).isLost() && blows < 40) {
+            zombie.invulnerableTime = 0;
+            zombie.hurt(player.damageSources().playerAttack(player), 6.0F);
+            blows++;
+        }
+        DismembermentConfig.KILLING_BLOW_DISMEMBERMENT.set(true);
+        helper.assertTrue(state.condition(BodyPart.HEAD).isLost(), "the head should finally be destroyed");
+        helper.assertTrue(blows >= 2, "the head took " + blows + " blows");
+        helper.assertTrue(zombie.getHealth() > 0.0F, "the blows alone were not lethal, health " + zombie.getHealth());
+        RealisticDismemberment.LOGGER.info("Head destroyed after {} blows, accumulated head damage {}", blows, state.accumulatedDamage(BodyPart.HEAD));
         helper.succeedWhen(() -> helper.assertTrue(zombie.isRemoved() && zombie.getHealth() == 0.0F,
                 "a crushed head is fatal, health=" + zombie.getHealth() + " deathTime=" + zombie.deathTime));
     }

@@ -32,6 +32,16 @@ public final class DismembermentConfig {
     public static final ModConfigSpec.BooleanValue TORSO_DESTRUCTION_KILLS;
     public static final ModConfigSpec.DoubleValue PART_REGEN_PER_SECOND;
     public static final ModConfigSpec.DoubleValue HEAL_TRANSFER;
+    public static final ModConfigSpec.DoubleValue CRITICAL_THRESHOLD_MULTIPLIER;
+    public static final ModConfigSpec.DoubleValue CUTTING_EFFICIENCY_MULTIPLIER;
+    public static final ModConfigSpec.BooleanValue KILLING_BLOW_DISMEMBERMENT;
+    public static final ModConfigSpec.DoubleValue KILLING_BLOW_CHANCE;
+    public static final ModConfigSpec.BooleanValue CRAWLING_ENABLED;
+    public static final ModConfigSpec.BooleanValue PART_PHYSICS;
+    public static final ModConfigSpec.BooleanValue PROJECTILES_ENABLED;
+    public static final ModConfigSpec.BooleanValue PENETRATION_ENABLED;
+    public static final ModConfigSpec.DoubleValue PENETRATION_MIN_SPEED;
+    public static final ModConfigSpec.DoubleValue PENETRATION_ENERGY_LOSS;
 
     // behaviour
     public static final ModConfigSpec.BooleanValue BEHAVIOUR_CHANGES;
@@ -88,17 +98,26 @@ public final class DismembermentConfig {
         PART_DAMAGE_MULTIPLIER = b.comment("Scales the damage dealt to body parts (not to the creature's health).")
                 .defineInRange("partDamageMultiplier", 1.0, 0.0, 20.0);
         ZONE_DAMAGE_MULTIPLIERS = b.comment("Modify the creature's health damage depending on the struck zone.").define("zoneDamageMultipliers", true);
-        HEAD_MULTIPLIER = b.defineInRange("headMultiplier", 1.6, 0.0, 10.0);
-        NECK_MULTIPLIER = b.defineInRange("neckMultiplier", 1.4, 0.0, 10.0);
-        TORSO_MULTIPLIER = b.defineInRange("torsoMultiplier", 1.15, 0.0, 10.0);
-        ARM_MULTIPLIER = b.defineInRange("armMultiplier", 0.75, 0.0, 10.0);
-        LEG_MULTIPLIER = b.defineInRange("legMultiplier", 0.8, 0.0, 10.0);
+        HEAD_MULTIPLIER = b.defineInRange("headMultiplier", 1.4, 0.0, 10.0);
+        NECK_MULTIPLIER = b.defineInRange("neckMultiplier", 1.25, 0.0, 10.0);
+        TORSO_MULTIPLIER = b.defineInRange("torsoMultiplier", 1.0, 0.0, 10.0);
+        ARM_MULTIPLIER = b.defineInRange("armMultiplier", 0.85, 0.0, 10.0);
+        LEG_MULTIPLIER = b.defineInRange("legMultiplier", 0.9, 0.0, 10.0);
         HEAD_DESTRUCTION_KILLS = b.comment("Destroying the head (or cutting the neck) kills creatures whose head is vital.").define("headDestructionKills", true);
         TORSO_DESTRUCTION_KILLS = b.comment("Destroying the torso kills the creature.").define("torsoDestructionKills", true);
         PART_REGEN_PER_SECOND = b.comment("Fraction of max health every attached part regenerates per second.")
                 .defineInRange("partRegenPerSecond", 0.004, 0.0, 1.0);
         HEAL_TRANSFER = b.comment("When the creature heals N health, damaged parts recover N * this, spread over the parts.")
                 .defineInRange("healTransfer", 1.5, 0.0, 20.0);
+        CRITICAL_THRESHOLD_MULTIPLIER = b.comment("Scales every part's critical threshold (the health ratio below which a part is critically damaged and can be cut off).")
+                .defineInRange("criticalThresholdMultiplier", 1.0, 0.0, 4.0);
+        CUTTING_EFFICIENCY_MULTIPLIER = b.comment("Scales the cutting efficiency of every weapon and projectile.")
+                .defineInRange("cuttingEfficiencyMultiplier", 1.0, 0.0, 10.0);
+        KILLING_BLOW_DISMEMBERMENT = b.comment("A killing blow with a cutting weapon can take the struck limb or head off (decapitation),",
+                        "a crushing killing blow to the head can shatter it.")
+                .define("killingBlowDismemberment", true);
+        KILLING_BLOW_CHANCE = b.comment("Chance of a killing-blow dismemberment at cutting efficiency 1 (scaled by the weapon).")
+                .defineInRange("killingBlowChance", 0.6, 0.0, 1.0);
         b.pop();
 
         b.push("behaviour");
@@ -109,6 +128,8 @@ public final class DismembermentConfig {
         ARMLESS_DAMAGE = b.comment("Attack damage factor for creatures attacking without arms (bites).").defineInRange("armlessDamage", 0.5, 0.0, 1.0);
         WOUNDED_ARM_DAMAGE = b.comment("Attack damage factor with a wounded weapon arm.").defineInRange("woundedArmDamage", 0.75, 0.0, 1.0);
         HIT_REACTIONS = b.comment("Stagger, attack interruption and force-scaled knockback.").define("hitReactions", true);
+        CRAWLING_ENABLED = b.comment("Creatures without working legs fall and crawl. When false they stay standing at crawl speed.")
+                .define("crawling", true);
         KNOCKBACK_SCALE = b.comment("How much hit force amplifies knockback.").defineInRange("knockbackScale", 0.6, 0.0, 5.0);
         STAGGER_FORCE = b.comment("Hits at or above this force stagger and interrupt the target.").defineInRange("staggerForce", 1.6, 0.0, 100.0);
         b.pop();
@@ -118,6 +139,17 @@ public final class DismembermentConfig {
         DETACHED_LIFETIME_SECONDS = b.comment("Seconds a detached part stays in the world.").defineInRange("lifetimeSeconds", 60, 2, 3600);
         MAX_DETACHED_PARTS = b.comment("Maximum detached parts per dimension; the oldest disappear first.").defineInRange("maxParts", 48, 0, 1024);
         DETACHED_IMPULSE = b.comment("Scales the launch velocity of detached parts.").defineInRange("impulse", 1.0, 0.0, 10.0);
+        PART_PHYSICS = b.comment("Detached parts bounce and tumble. When false they simply drop and lie still.").define("physics", true);
+        b.pop();
+
+        b.push("projectiles");
+        PROJECTILES_ENABLED = b.comment("Arrows, bolts and tridents damage and sever the body part they hit.").define("enabled", true);
+        PENETRATION_ENABLED = b.comment("A projectile that cuts a limb off keeps flying (the same projectile) if it has energy left.")
+                .define("penetration", true);
+        PENETRATION_MIN_SPEED = b.comment("Minimum remaining speed (blocks per tick) for a projectile to keep flying after passing through.")
+                .defineInRange("minimumSpeed", 0.6, 0.0, 10.0);
+        PENETRATION_ENERGY_LOSS = b.comment("Scales the energy a projectile loses passing through a part (part penetration resistance).")
+                .defineInRange("energyLoss", 1.0, 0.0, 10.0);
         b.pop();
 
         b.push("creatures");

@@ -11,6 +11,12 @@ public final class InjuryOutcome {
     /** Root parts that were cut off by this hit (each spawns one detached piece). */
     public final Set<BodyPart> severed = EnumSet.noneOf(BodyPart.class);
     public boolean fatal;
+    /** Dismemberment happened on the blow that killed the creature. */
+    public boolean killingBlow;
+    /** The head was shattered by a crushing killing blow (no detached piece). */
+    public boolean crushed;
+    /** A projectile passed through the severed part and kept flying. */
+    public boolean penetrated;
     public float partDamageRatio;
 
     public boolean changedFunction() {

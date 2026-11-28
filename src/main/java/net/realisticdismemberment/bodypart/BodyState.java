@@ -30,11 +30,23 @@ public final class BodyState {
                 return List.of(boxed);
             }),
             Codec.INT.listOf().fieldOf("condition").forGetter(s -> Arrays.stream(s.condition).boxed().toList()),
-            Codec.INT.optionalFieldOf("revision", 0).forGetter(s -> s.revision)
+            Codec.INT.optionalFieldOf("revision", 0).forGetter(s -> s.revision),
+            Codec.FLOAT.listOf().optionalFieldOf("accumulated", List.of()).forGetter(s -> {
+                Float[] boxed = new Float[s.accumulated.length];
+                for (int i = 0; i < boxed.length; i++) {
+                    boxed[i] = s.accumulated[i];
+                }
+                return List.of(boxed);
+            }),
+            Codec.STRING.optionalFieldOf("profile", "").forGetter(s -> s.profile)
     ).apply(instance, BodyState::fromLists));
 
     private final float[] health = new float[BodyPart.count()];
     private final int[] condition = new int[BodyPart.count()];
+    /** Total part damage (health points) ever taken by each part; never reduced by healing. Server only. */
+    private final float[] accumulated = new float[BodyPart.count()];
+    /** Id of the anatomy profile the state was built with (saved so reloads keep the same profile). */
+    private String profile = "";
     /** Incremented on every change; lets the client renderer and the network layer skip redundant work. */
     private int revision;
 
@@ -42,8 +54,12 @@ public final class BodyState {
         Arrays.fill(this.health, 1.0F);
     }
 
-    private static BodyState fromLists(List<Float> health, List<Integer> condition, int revision) {
+    private static BodyState fromLists(List<Float> health, List<Integer> condition, int revision, List<Float> accumulated, String profile) {
         BodyState state = new BodyState();
+        for (int i = 0; i < Math.min(accumulated.size(), state.accumulated.length); i++) {
+            state.accumulated[i] = Math.max(0.0F, accumulated.get(i));
+        }
+        state.profile = profile;
         for (int i = 0; i < Math.min(health.size(), state.health.length); i++) {
             state.health[i] = Mth.clamp(health.get(i), 0.0F, 1.0F);
         }
@@ -60,6 +76,22 @@ public final class BodyState {
 
     public PartCondition condition(BodyPart part) {
         return PartCondition.byIndex(this.condition[part.ordinal()]);
+    }
+
+    public float accumulatedDamage(BodyPart part) {
+        return this.accumulated[part.ordinal()];
+    }
+
+    public void addAccumulatedDamage(BodyPart part, float damage) {
+        this.accumulated[part.ordinal()] += Math.max(0.0F, damage);
+    }
+
+    public String profile() {
+        return this.profile;
+    }
+
+    public void setProfile(String profile) {
+        this.profile = profile == null ? "" : profile;
     }
 
     public boolean isSevered(BodyPart part) {
@@ -107,14 +139,23 @@ public final class BodyState {
 
     /** Sets the health ratio and re-derives the condition (never downgrades SEVERED/BROKEN implicitly). */
     public void setHealthRatio(BodyPart part, float ratio) {
+        this.setHealthRatio(part, ratio, 0.0F);
+    }
+
+    /**
+     * Sets the health ratio and re-derives the condition. At or below {@code criticalThreshold} the part becomes
+     * {@link PartCondition#BROKEN} (critically damaged); a broken part recovers only above
+     * {@code max(criticalThreshold, BROKEN_RECOVERS_ABOVE)}.
+     */
+    public void setHealthRatio(BodyPart part, float ratio, float criticalThreshold) {
         int i = part.ordinal();
         float clamped = Mth.clamp(ratio, 0.0F, 1.0F);
         PartCondition current = this.condition(part);
         PartCondition next = current;
         if (current != PartCondition.SEVERED) {
-            if (current == PartCondition.BROKEN && clamped <= BROKEN_RECOVERS_ABOVE) {
+            if (current == PartCondition.BROKEN && clamped <= Math.max(criticalThreshold, BROKEN_RECOVERS_ABOVE)) {
                 next = PartCondition.BROKEN;
-            } else if (clamped <= 0.0F) {
+            } else if (clamped <= Math.max(0.0F, criticalThreshold)) {
                 next = PartCondition.BROKEN;
             } else if (clamped < WOUNDED_BELOW) {
                 next = PartCondition.WOUNDED;
@@ -152,6 +193,7 @@ public final class BodyState {
     public void reset() {
         Arrays.fill(this.health, 1.0F);
         Arrays.fill(this.condition, 0);
+        Arrays.fill(this.accumulated, 0.0F);
         this.revision++;
     }
 
@@ -162,6 +204,8 @@ public final class BodyState {
     public void copyFrom(BodyState other) {
         System.arraycopy(other.health, 0, this.health, 0, this.health.length);
         System.arraycopy(other.condition, 0, this.condition, 0, this.condition.length);
+        System.arraycopy(other.accumulated, 0, this.accumulated, 0, this.accumulated.length);
+        this.profile = other.profile;
         this.revision++;
     }
 

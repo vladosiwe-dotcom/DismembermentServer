@@ -78,6 +78,9 @@ public final class VanillaHitProvider implements HitContextProvider {
                     causing, this.name(), HitShape.POINT);
         }
 
+        if (direct instanceof Projectile && !net.realisticdismemberment.config.DismembermentConfig.PROJECTILES_ENABLED.get()) {
+            return null;
+        }
         if (direct instanceof Projectile projectile && source.is(DamageTypeTags.IS_PROJECTILE)) {
             Vec3 motion = projectile.getDeltaMovement();
             Vec3 pos = projectile.position();

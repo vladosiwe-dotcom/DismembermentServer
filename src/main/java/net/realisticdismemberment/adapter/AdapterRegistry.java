@@ -105,12 +105,15 @@ public final class AdapterRegistry {
                 .build());
         register(HumanoidAdapter.builder(ZOMBIE, e -> e instanceof Zombie)
                 .priority(80)
+                .layout(BodyLayout.BIPED_ARMS_FORWARD)
+                .profile(net.realisticdismemberment.anatomy.AnatomyProfiles.UNDEAD)
                 .enabledWhen(DismembermentConfig.SUPPORT_ZOMBIES::get)
                 .blood(e -> e instanceof Drowned ? BloodType.MURKY : e instanceof Husk ? BloodType.ROTTEN : BloodType.ROTTEN)
                 .attacksWithoutArms()
                 .build());
         register(HumanoidAdapter.builder(SKELETON, e -> e instanceof AbstractSkeleton)
                 .priority(80)
+                .profile(net.realisticdismemberment.anatomy.AnatomyProfiles.SKELETAL)
                 .enabledWhen(DismembermentConfig.SUPPORT_SKELETONS::get)
                 .blood(e -> e instanceof WitherSkeleton ? BloodType.ASH : e instanceof Stray ? BloodType.BONE : BloodType.BONE)
                 .build());

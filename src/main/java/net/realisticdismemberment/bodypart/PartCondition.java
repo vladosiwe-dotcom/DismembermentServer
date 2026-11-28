@@ -1,6 +1,9 @@
 package net.realisticdismemberment.bodypart;
 
-/** Visible/functional condition of one body segment. Ordered from best to worst. */
+/**
+ * Visible/functional condition of one body segment. Ordered from best to worst. Mapping to the design states:
+ * HEALTHY = intact, BRUISED = damaged, WOUNDED = heavily damaged, BROKEN = critically damaged, SEVERED = detached.
+ */
 public enum PartCondition {
     /** Above the bruise threshold: no gameplay effect. */
     HEALTHY,

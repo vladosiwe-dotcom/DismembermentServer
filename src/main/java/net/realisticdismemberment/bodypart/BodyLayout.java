@@ -23,6 +23,21 @@ public final class BodyLayout {
             .symmetric(BodyPart.RIGHT_LEG, BodyPart.LEFT_LEG, 0, 0, -2, 4, 6, 2)
             .build();
 
+    /**
+     * Zombies (zombie, husk, drowned, zombie villager): biped whose arms are held straight forward at shoulder height,
+     * exactly like the vanilla zombie model poses them.
+     */
+    public static final BodyLayout BIPED_ARMS_FORWARD = builder(32.0F)
+            .zone(BodyPart.HEAD, -4, 24, -4, 4, 32, 4)
+            .zone(BodyPart.NECK, -3, 22.5F, -2.5F, 3, 25.5F, 2.5F)
+            .zone(BodyPart.TORSO, -4, 12, -2, 4, 24, 2)
+            .symmetric(BodyPart.RIGHT_ARM, BodyPart.LEFT_ARM, 4, 20, -2, 8, 24, 4)
+            .symmetric(BodyPart.RIGHT_FOREARM, BodyPart.LEFT_FOREARM, 4, 20, 4, 8, 24, 10)
+            .symmetric(BodyPart.RIGHT_THIGH, BodyPart.LEFT_THIGH, 0, 6, -2, 4, 12, 2)
+            .symmetric(BodyPart.RIGHT_LEG, BodyPart.LEFT_LEG, 0, 0, -2, 4, 6, 2)
+            .swing(1.4F, 0.0F)
+            .build();
+
     /** Villager-type body (villagers, illagers, witches): taller 10px head, deeper torso, arms held in front. */
     public static final BodyLayout VILLAGER = builder(34.0F)
             .zone(BodyPart.HEAD, -4, 24, -4, 4, 34, 4)
@@ -32,20 +47,35 @@ public final class BodyLayout {
             .symmetric(BodyPart.RIGHT_FOREARM, BodyPart.LEFT_FOREARM, 3, 14, 1, 8, 19, 7)
             .symmetric(BodyPart.RIGHT_THIGH, BodyPart.LEFT_THIGH, 0, 6, -2, 4, 12, 2)
             .symmetric(BodyPart.RIGHT_LEG, BodyPart.LEFT_LEG, 0, 0, -2, 4, 6, 2)
+            .swing(0.7F, 0.0F)
             .build();
 
     private final float modelHeight;
+    private final float legSwing;
+    private final float armSwing;
     private final Map<BodyPart, PartZone> zones;
     private final List<PartZone> zoneList;
 
-    private BodyLayout(float modelHeight, Map<BodyPart, PartZone> zones) {
+    private BodyLayout(float modelHeight, float legSwing, float armSwing, Map<BodyPart, PartZone> zones) {
         this.modelHeight = modelHeight;
+        this.legSwing = legSwing;
+        this.armSwing = armSwing;
         this.zones = Collections.unmodifiableMap(new EnumMap<>(zones));
         this.zoneList = List.copyOf(zones.values());
     }
 
     public float modelHeight() {
         return this.modelHeight;
+    }
+
+    /** Amplitude (radians at full walking speed) of the leg swing of the vanilla model, 0 when legs do not swing. */
+    public float legSwing() {
+        return this.legSwing;
+    }
+
+    /** Amplitude of the arm swing while walking, 0 for arms held in a fixed pose. */
+    public float armSwing() {
+        return this.armSwing;
     }
 
     @Nullable
@@ -67,7 +97,16 @@ public final class BodyLayout {
 
     public static final class Builder {
         private final float modelHeight;
+        private float legSwing;
+        private float armSwing;
         private final Map<BodyPart, PartZone> zones = new EnumMap<>(BodyPart.class);
+
+        /** Walking animation of the vanilla model the zones follow. */
+        public Builder swing(float legs, float arms) {
+            this.legSwing = legs;
+            this.armSwing = arms;
+            return this;
+        }
 
         private Builder(float modelHeight) {
             this.modelHeight = modelHeight;
@@ -95,7 +134,7 @@ public final class BodyLayout {
             if (!this.zones.containsKey(BodyPart.TORSO)) {
                 throw new IllegalStateException("A body layout needs at least a torso zone");
             }
-            return new BodyLayout(this.modelHeight, new ArrayList<>(this.zones.values()).stream()
+            return new BodyLayout(this.modelHeight, this.legSwing, this.armSwing, new ArrayList<>(this.zones.values()).stream()
                     .collect(java.util.stream.Collectors.toMap(PartZone::part, z -> z, (a, b) -> a, () -> new EnumMap<>(BodyPart.class))));
         }
     }

@@ -101,6 +101,14 @@ public final class BloodEffects {
             return;
         }
         float pitch = 0.9F + random.nextFloat() * 0.2F;
+        if (blood == BloodType.METAL) {
+            play(level, p, net.minecraft.sounds.SoundEvents.CHAIN_HIT, volume, pitch);
+            return;
+        }
+        if (blood == BloodType.SNOW) {
+            play(level, p, net.minecraft.sounds.SoundEvents.SNOW_HIT, volume, pitch);
+            return;
+        }
         play(level, p, ModRegistries.SOUND_FLESH_HIT.get(), volume * Math.min(1.0F, 0.5F + intensity * 0.25F), pitch * (blood.isLiquid() ? 1.0F : 1.3F));
         if (heavy) {
             play(level, p, ModRegistries.SOUND_HEAVY_HIT.get(), volume, 0.85F + random.nextFloat() * 0.15F);

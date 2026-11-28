@@ -18,7 +18,30 @@ public final class WeaponClassifier {
 
     private WeaponClassifier() {}
 
+    /** The mod's own data-pack tags only, or null when the item carries none of them. */
+    @org.jetbrains.annotations.Nullable
+    public static AttackType classifyTagsOnly(ItemStack stack) {
+        if (stack.is(SLASHING)) {
+            return AttackType.SLASH;
+        }
+        if (stack.is(PIERCING)) {
+            return AttackType.PIERCE;
+        }
+        if (stack.is(BLUNT)) {
+            return AttackType.BLUNT;
+        }
+        return null;
+    }
+
+    /** Attack type of a melee weapon; see {@link net.realisticdismemberment.weapon.WeaponStatsRegistry} for full stats. */
     public static AttackType classify(ItemStack stack) {
+        if (!stack.isEmpty() && classifyTagsOnly(stack) == null) {
+            return net.realisticdismemberment.weapon.WeaponStatsRegistry.base(stack).type();
+        }
+        return classifyLegacy(stack);
+    }
+
+    private static AttackType classifyLegacy(ItemStack stack) {
         if (stack.isEmpty()) {
             return AttackType.BLUNT;
         }
