@@ -252,6 +252,37 @@ public final class BodyFrame {
         return new SegmentHit(best, bestT / maxT);
     }
 
+    /**
+     * Every zone the segment {@code from -> to} enters, each with the fraction of the segment where it is entered,
+     * nearest first. Missing parts have no zone.
+     */
+    public java.util.List<SegmentHit> segmentAll(Vec3 from, Vec3 to, Set<BodyPart> missing) {
+        java.util.List<SegmentHit> hits = new java.util.ArrayList<>();
+        Vec3 delta = to.subtract(from);
+        double length = delta.length();
+        if (length < 1.0E-6) {
+            SegmentHit single = this.segment(from, to, missing);
+            if (single != null) {
+                hits.add(single);
+            }
+            return hits;
+        }
+        float[] o = this.toModel(from);
+        float[] d = this.toModelDirection(delta.scale(1.0 / length));
+        float maxT = (float) (length / this.blocksPerPixel);
+        for (PartZone zone : this.zones) {
+            if (missing.contains(zone.part())) {
+                continue;
+            }
+            float t = zone.inflate(ZONE_TOLERANCE_PX).intersect(o[0], o[1], o[2], d[0], d[1], d[2]);
+            if (!Float.isNaN(t) && t <= maxT) {
+                hits.add(new SegmentHit(zone.part(), Math.max(0.0F, t) / maxT));
+            }
+        }
+        hits.sort(java.util.Comparator.comparingDouble(SegmentHit::fraction));
+        return hits;
+    }
+
     /** Zone closest to a world point. */
     public BodyPart nearest(Vec3 point, Set<BodyPart> missing) {
         float[] p = this.toModel(point);

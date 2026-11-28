@@ -22,6 +22,23 @@ final class EpicFightTestSupport {
         return patch.isStunned() || patch.getEntityState().hurt();
     }
 
+    /** The Epic Fight adapter's actualHitZone choice (crossed parts in order, desired part). */
+    static java.util.function.BiFunction<java.util.List<net.realisticdismemberment.bodypart.BodyPart>, net.realisticdismemberment.bodypart.BodyPart,
+            net.realisticdismemberment.bodypart.BodyPart> chooser() {
+        return net.realisticdismemberment.integration.epicfight.EpicFightHitProvider::choose;
+    }
+
+    /**
+     * Resolves a melee hit whose damage source is an Epic Fight source without any attack animation (as Epic Fight
+     * would never report, but an integration bug might): the hit must stay unlocated.
+     */
+    static net.realisticdismemberment.hit.HitInfo resolveWithoutAnimation(LivingEntity target, LivingEntity attacker) {
+        var source = new yesman.epicfight.world.damagesource.EpicFightDamageSource(attacker.damageSources().mobAttack(attacker));
+        var adapter = net.realisticdismemberment.adapter.AdapterRegistry.find(target);
+        return net.realisticdismemberment.hit.HitResolver.resolve(target, source, 5.0F, adapter,
+                net.realisticdismemberment.core.BodyStates.get(target), false);
+    }
+
     /** Puts any player (mock players included) in Epic Fight or vanilla mode; false when it has no player patch. */
     static boolean setMode(net.minecraft.world.entity.player.Player player, boolean epicFight) {
         yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch<?> patch =

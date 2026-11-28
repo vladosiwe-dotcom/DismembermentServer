@@ -18,6 +18,14 @@ public interface HitContextProvider {
 
     int priority();
 
+    /**
+     * True when this provider owns the damage source: if it then returns no hit, the hit stays unlocated (no part damage,
+     * no dismemberment) instead of being passed on to a lower provider that would guess the part another way.
+     */
+    default boolean claims(DamageSource source) {
+        return false;
+    }
+
     @Nullable
     HitInfo resolve(LivingEntity target, DamageSource source, float amount, CreatureAdapter adapter, BodyState state, BodyFrame frame);
 }

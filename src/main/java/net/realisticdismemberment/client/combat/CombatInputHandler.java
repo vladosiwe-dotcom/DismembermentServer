@@ -34,6 +34,7 @@ public final class CombatInputHandler {
         NeoForge.EVENT_BUS.addListener(WeaponAnimationController::renderFirstPerson);
         NeoForge.EVENT_BUS.addListener(CombatInputHandler::onHud);
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> ClientAttackController.onLogout());
+        AimSender.register();
     }
 
     private static void onClick(InputEvent.InteractionKeyMappingTriggered event) {

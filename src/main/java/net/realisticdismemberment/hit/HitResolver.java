@@ -15,6 +15,8 @@ import org.jetbrains.annotations.Nullable;
 public final class HitResolver {
     private static final List<HitContextProvider> PROVIDERS = new CopyOnWriteArrayList<>(List.of(VanillaHitProvider.INSTANCE));
 
+    private static final boolean DEBUG = Boolean.getBoolean("realisticdismemberment.debugHits");
+
     private HitResolver() {}
 
     public static void register(HitContextProvider provider) {
@@ -39,9 +41,19 @@ public final class HitResolver {
                 if (info != null) {
                     return info;
                 }
+                if (provider.claims(source)) {
+                    // the owning combat system could not locate this hit: no guess from another provider
+                    if (DEBUG) {
+                        RealisticDismemberment.LOGGER.info("[hit] {} claims {} but located no part: no dismemberment for this hit", provider.name(), source);
+                    }
+                    return null;
+                }
             } catch (RuntimeException e) {
-                // a broken integration must never break combat; fall through to the next provider
+                // a broken integration must never break combat; fall through to the next provider unless it owns the source
                 RealisticDismemberment.LOGGER.error("Hit provider '{}' failed, skipping it for this hit", provider.name(), e);
+                if (provider.claims(source)) {
+                    return null;
+                }
             }
         }
         return null;

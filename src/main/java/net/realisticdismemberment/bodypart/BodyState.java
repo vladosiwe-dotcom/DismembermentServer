@@ -108,6 +108,41 @@ public final class BodyState {
         return PartCondition.byIndex(this.condition[part.ordinal()]);
     }
 
+    /** State of a whole limb (arm, leg) or the head. */
+    public enum LimbStatus { INTACT, DAMAGED, SEVERED }
+
+    /**
+     * True when something attached below this part has been cut off: the part is then a stump. A stump still takes
+     * damage, but it is never severed again (a limb is lost once).
+     */
+    public boolean isStump(BodyPart part) {
+        for (BodyPart other : BodyPart.values()) {
+            if (other != part && this.isMissing(other) && part.withDescendants().contains(other)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The limb a segment belongs to, as a whole: SEVERED as soon as any of its segments is gone (the arm of a zombie
+     * whose forearm was cut off is a severed arm, its upper arm a stump), DAMAGED when a segment is hurt, else INTACT.
+     */
+    public LimbStatus limbStatus(BodyPart segment) {
+        BodyPart root = segment;
+        while (root.parent() != null && root.parent() != BodyPart.TORSO && root.kind() == root.parent().kind()) {
+            root = root.parent();
+        }
+        boolean damaged = false;
+        for (BodyPart part : root.withDescendants()) {
+            if (this.isMissing(part)) {
+                return LimbStatus.SEVERED;
+            }
+            damaged |= this.healthRatio(part) < 1.0F;
+        }
+        return damaged ? LimbStatus.DAMAGED : LimbStatus.INTACT;
+    }
+
     public static final int WOUND_PUNCTURE = 9;
 
     /** Wound of a part: {kind (0 none, 1..8 cut orientation, 9 puncture), face (0..3), height (0..255)}. */

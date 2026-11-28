@@ -108,7 +108,8 @@ public final class DamageProcessor {
                 outcome.broken.add(part);
             }
             // 3. can this blow take it off?  4. separation
-            if (critical && maySever && adapter.canSever(target, part)
+            // a stump (something below it already cut off) is never severed again: a limb is lost once
+            if (critical && maySever && adapter.canSever(target, part) && !state.isStump(part)
                     && SeverFormula.roll(target, part, hit, type, cutting, stats, blowRatio, before, state.accumulatedDamage(part) / partMax, projectile)) {
                 sever(target, adapter, state, part, hit, frame, outcome);
             }
@@ -156,7 +157,7 @@ public final class DamageProcessor {
         if (type == AttackType.SLASH && cutting > 0.0F) {
             // a cut to the head on a killing blow goes through the neck
             BodyPart target0 = struck == BodyPart.HEAD ? BodyPart.NECK : struck;
-            if (!adapter.canSever(target, target0) || state.isMissing(target0)) {
+            if (!adapter.canSever(target, target0) || state.isMissing(target0) || state.isStump(target0)) {
                 return;
             }
             float chance = DismembermentConfig.KILLING_BLOW_CHANCE.get().floatValue() * Mth.clamp(cutting, 0.0F, 1.5F)

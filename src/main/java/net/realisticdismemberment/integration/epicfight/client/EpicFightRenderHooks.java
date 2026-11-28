@@ -270,10 +270,45 @@ public final class EpicFightRenderHooks {
         stump(event, armature, pose, flesh, light, state.isMissing(BodyPart.HEAD)
                 && net.realisticdismemberment.client.fx.DecapitationAnimations.progress(
                 (LivingEntity) event.getEntityPatch().getOriginal(), event.getPartialTicks()) < 0.0F, "Head", 0.30F, 0.10F);
-        stump(event, armature, pose, flesh, light, state.isMissing(BodyPart.RIGHT_FOREARM), "Arm_R", 0.26F, 0.16F);
-        stump(event, armature, pose, flesh, light, state.isMissing(BodyPart.LEFT_FOREARM), "Arm_L", 0.26F, 0.16F);
-        stump(event, armature, pose, flesh, light, state.isMissing(BodyPart.RIGHT_LEG), "Thigh_R", 0.26F, 0.14F);
-        stump(event, armature, pose, flesh, light, state.isMissing(BodyPart.LEFT_LEG), "Thigh_L", 0.26F, 0.14F);
+        // the whole limb gone: a cut cap at the shoulder or hip
+        stump(event, armature, pose, flesh, light, state.isMissing(BodyPart.RIGHT_ARM), "Arm_R", 0.26F, 0.16F);
+        stump(event, armature, pose, flesh, light, state.isMissing(BodyPart.LEFT_ARM), "Arm_L", 0.26F, 0.16F);
+        stump(event, armature, pose, flesh, light, state.isMissing(BodyPart.RIGHT_THIGH), "Thigh_R", 0.26F, 0.14F);
+        stump(event, armature, pose, flesh, light, state.isMissing(BodyPart.LEFT_THIGH), "Thigh_L", 0.26F, 0.14F);
+        // only the lower segment gone: Epic Fight's arm/leg is one mesh part, hidden as a whole, so the upper segment
+        // that remains (the stump) is drawn along its bone, following the animation
+        boneStump(event, armature, pose, flesh, light, state.isMissing(BodyPart.RIGHT_FOREARM) && !state.isMissing(BodyPart.RIGHT_ARM), "Arm_R", "Elbow_R", 0.24F);
+        boneStump(event, armature, pose, flesh, light, state.isMissing(BodyPart.LEFT_FOREARM) && !state.isMissing(BodyPart.LEFT_ARM), "Arm_L", "Elbow_L", 0.24F);
+        boneStump(event, armature, pose, flesh, light, state.isMissing(BodyPart.RIGHT_LEG) && !state.isMissing(BodyPart.RIGHT_THIGH), "Thigh_R", "Leg_R", 0.24F);
+        boneStump(event, armature, pose, flesh, light, state.isMissing(BodyPart.LEFT_LEG) && !state.isMissing(BodyPart.LEFT_THIGH), "Thigh_L", "Leg_L", 0.24F);
+    }
+
+    /** A box along the bone between two joints (current pose): the remaining upper segment of a cut limb. */
+    private static void boneStump(PrepareModelEvent event, Armature armature, Pose pose, VertexConsumer flesh, int light,
+                                  boolean show, String fromJoint, String toJoint, float width) {
+        if (!show) {
+            return;
+        }
+        Joint from = armature.searchJointByName(fromJoint);
+        Joint to = armature.searchJointByName(toJoint);
+        if (from == null || to == null) {
+            return;
+        }
+        Vec3 a = OpenMatrix4f.transform(armature.getBoundTransformFor(pose, from), Vec3.ZERO);
+        Vec3 b = OpenMatrix4f.transform(armature.getBoundTransformFor(pose, to), Vec3.ZERO);
+        Vec3 axis = b.subtract(a);
+        double length = axis.length();
+        if (length < 1.0E-3) {
+            return;
+        }
+        PoseStack poseStack = event.getPoseStack();
+        poseStack.pushPose();
+        Vec3 mid = a.add(b).scale(0.5);
+        poseStack.translate(mid.x, mid.y, mid.z);
+        poseStack.mulPose(new org.joml.Quaternionf().rotationTo(new org.joml.Vector3f(0, 1, 0),
+                new org.joml.Vector3f((float) axis.x, (float) axis.y, (float) axis.z).normalize()));
+        box(poseStack.last(), flesh, width, (float) length, light);
+        poseStack.popPose();
     }
 
     private static void stump(PrepareModelEvent event, Armature armature, Pose pose, VertexConsumer flesh, int light,

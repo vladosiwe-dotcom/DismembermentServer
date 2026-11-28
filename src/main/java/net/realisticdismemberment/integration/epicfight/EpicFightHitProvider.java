@@ -76,6 +76,47 @@ public final class EpicFightHitProvider implements HitContextProvider {
         return 100;
     }
 
+    /** Every melee hit delivered by Epic Fight is Epic Fight's: never located by another provider. */
+    @Override
+    public boolean claims(DamageSource source) {
+        return source instanceof EpicFightDamageSource && DismembermentConfig.EPICFIGHT_INTEGRATION.get()
+                && source.getEntity() instanceof LivingEntity && source.getDirectEntity() == source.getEntity();
+    }
+
+    /** What the last located hit was based on (for logs and tests). */
+    public record Decision(@Nullable BodyPart desired, BodyPart actual, java.util.Set<BodyPart> crossed, boolean nearestFallback,
+                           String animation, int colliderPairs) {}
+
+    @Nullable
+    private static volatile Decision lastDecision;
+
+    @Nullable
+    public static Decision lastDecision() {
+        return lastDecision;
+    }
+
+    /**
+     * actualHitZone from the parts the real collider crossed (in time order): the aimed part (desiredTargetZone) when it
+     * is among them, otherwise the first one crossed. Null when nothing was crossed: the aim alone never makes a hit.
+     */
+    @Nullable
+    public static BodyPart choose(java.util.List<BodyPart> crossedInOrder, @Nullable BodyPart desired) {
+        if (crossedInOrder.isEmpty()) {
+            return null;
+        }
+        return desired != null && crossedInOrder.contains(desired) ? desired : crossedInOrder.get(0);
+    }
+
+    /** Same attacker, target, animation, phase and tick: one Epic Fight contact, processed once. */
+    private static final java.util.Map<String, Long> SEEN = new java.util.HashMap<>();
+
+    private static boolean duplicate(LivingEntity attacker, LivingEntity target, String animation, int phase) {
+        long now = target.level().getGameTime();
+        SEEN.values().removeIf(t -> now - t > 40);
+        String key = attacker.getId() + "/" + target.getId() + "/" + animation + "/" + phase + "/" + now;
+        return SEEN.put(key, now) != null;
+    }
+
     @Override
     @Nullable
     public HitInfo resolve(LivingEntity target, DamageSource source, float amount, CreatureAdapter adapter, BodyState state, BodyFrame frame) {
@@ -97,13 +138,16 @@ public final class EpicFightHitProvider implements HitContextProvider {
         float time = player.getElapsedTime();
         float prevTime = Math.min(player.getPrevElapsedTime(), time);
         AttackAnimation.Phase phase = attack.getPhaseByTime(time);
+        int phaseOrder = attack.getPhaseOrderByTime(time);
+        String animationName = String.valueOf(efSource.getAnimation().registryName());
+        if (duplicate(attacker, target, animationName, phaseOrder)) {
+            return null; // claimed: the repeated report of one contact causes no second injury
+        }
         AttackAnimation.JointColliderPair[] colliders = phase.getColliders();
         if (colliders == null || colliders.length == 0) {
             return null;
         }
         Armature armature = patch.getArmature();
-        Joint joint = colliders[0].getFirst();
-        Collider collider = colliders[0].getSecond() != null ? colliders[0].getSecond() : patch.getColliderMatching(phase.getHand());
         // Epic Fight fills the used item for players; for mobs it may be empty, then the item in the attacking hand counts
         ItemStack weapon = efSource.getUsedItem();
         if (weapon.isEmpty()) {
@@ -111,79 +155,115 @@ public final class EpicFightHitProvider implements HitContextProvider {
         }
         AttackType baseType = classify(weapon);
         float force = Math.max(1.0F + amount / 10.0F, efSource.calculateImpact() * stunFactor(efSource.getStunType()));
+        var missing = state.severedParts();
+        BodyPart desired = net.realisticdismemberment.combat.aim.AimRegistry.desired(attacker, target);
 
-        if (joint == null || armature == null || joint.equals(armature.rootJoint)) {
+        Joint firstJoint = colliders[0].getFirst();
+        if (firstJoint == null || armature == null || firstJoint.equals(armature.rootJoint)) {
             // whole-body attacks (charges, shield bashes, kicks bound to the root): the body is the weapon,
             // it strikes at the attacker's own centre height
             Vec3 from = attacker.getBoundingBox().getCenter();
             Vec3 dir = target.getBoundingBox().getCenter().subtract(from);
             dir = new Vec3(dir.x, 0.0, dir.z).normalize();
-            BodyPart part = frame.locate(from, dir, from.add(dir), state.severedParts());
+            BodyPart part = frame.locate(from, dir, from.add(dir), missing);
             // a weapon still cuts or stabs during such moves; only an empty-handed body slam is blunt
             AttackType type = weapon.isEmpty() ? AttackType.BLUNT : baseType;
+            lastDecision = new Decision(desired, part, java.util.Set.of(part), false, animationName, colliders.length);
             return new HitInfo(part, frame.entryPoint(part, from, dir), dir, type, force, weapon, attacker, this.name(), HitShape.POINT);
         }
 
-        Blade blade = blade(collider);
-        // world positions of every blade point at every sampled moment of this tick's part of the animation
-        Vec3[][] points = new Vec3[TIME_SAMPLES + 1][BLADE_SAMPLES];
-        for (int k = 0; k <= TIME_SAMPLES; k++) {
-            float t = prevTime + (time - prevTime) * k / TIME_SAMPLES;
-            OpenMatrix4f transform = jointToWorld(patch, attack, armature, joint, t);
-            for (int p = 0; p < BLADE_SAMPLES; p++) {
-                points[k][p] = toWorld(transform, blade.at(p / (float) (BLADE_SAMPLES - 1)));
+        // sweep every joint/collider pair of the phase through this tick's part of the animation, collecting every
+        // anatomical zone a blade point enters (ordered by time)
+        record Contact(BodyPart part, float order, Vec3 point, Vec3 motion, int bladeIndex, Vec3 axis) {}
+        java.util.List<Contact> contacts = new java.util.ArrayList<>();
+        Vec3 nearestPoint = null;
+        Vec3 nearestMotion = null;
+        Vec3 nearestAxis = Vec3.ZERO;
+        int nearestIndex = 0;
+        Vec3 center = target.getBoundingBox().getCenter();
+        for (AttackAnimation.JointColliderPair pair : colliders) {
+            Joint joint = pair.getFirst();
+            if (joint == null || joint.equals(armature.rootJoint)) {
+                continue;
             }
-        }
-
-        var missing = state.severedParts();
-        BodyPart part = null;
-        Vec3 contact = null;
-        Vec3 motion = null;
-        int contactBladeIndex = -1;
-        float earliest = Float.POSITIVE_INFINITY;
-        for (int k = 1; k <= TIME_SAMPLES && part == null; k++) {
+            Collider collider = pair.getSecond() != null ? pair.getSecond() : patch.getColliderMatching(phase.getHand());
+            Blade blade = blade(collider);
+            Vec3[][] points = new Vec3[TIME_SAMPLES + 1][BLADE_SAMPLES];
+            for (int k = 0; k <= TIME_SAMPLES; k++) {
+                float t = prevTime + (time - prevTime) * k / TIME_SAMPLES;
+                OpenMatrix4f transform = jointToWorld(patch, attack, armature, joint, t);
+                for (int p = 0; p < BLADE_SAMPLES; p++) {
+                    points[k][p] = toWorld(transform, blade.at(p / (float) (BLADE_SAMPLES - 1)));
+                }
+            }
+            Vec3 axis = points[TIME_SAMPLES][BLADE_SAMPLES - 1].subtract(points[TIME_SAMPLES][0]);
+            for (int k = 1; k <= TIME_SAMPLES; k++) {
+                for (int p = 0; p < BLADE_SAMPLES; p++) {
+                    Vec3 a = points[k - 1][p];
+                    Vec3 b = points[k][p];
+                    for (BodyFrame.SegmentHit hit : frame.segmentAll(a, b, missing)) {
+                        contacts.add(new Contact(hit.part(), k - 1 + hit.fraction(), a.add(b.subtract(a).scale(hit.fraction())), b.subtract(a), p, axis));
+                    }
+                }
+            }
             for (int p = 0; p < BLADE_SAMPLES; p++) {
-                Vec3 a = points[k - 1][p];
-                Vec3 b = points[k][p];
-                BodyFrame.SegmentHit hit = frame.segment(a, b, missing);
-                if (hit != null && hit.fraction() < earliest) {
-                    earliest = hit.fraction();
-                    part = hit.part();
-                    contact = a.add(b.subtract(a).scale(hit.fraction()));
-                    motion = b.subtract(a);
-                    contactBladeIndex = p;
+                Vec3 q = points[TIME_SAMPLES][p];
+                if (nearestPoint == null || q.distanceToSqr(center) < nearestPoint.distanceToSqr(center)) {
+                    nearestPoint = q;
+                    nearestMotion = q.subtract(points[0][p]);
+                    nearestAxis = axis;
+                    nearestIndex = p;
                 }
             }
         }
-        if (part == null) {
-            // Epic Fight's collider (a box, larger than our zones) touched the creature, but no blade point entered a
-            // zone during this tick (grazing hit or the hit was registered on contact before the sweep): take the blade
-            // point nearest to the body at the current moment and the zone closest to it
-            Vec3 center = target.getBoundingBox().getCenter();
-            Vec3 nearest = points[TIME_SAMPLES][0];
-            contactBladeIndex = 0;
-            for (int p = 1; p < BLADE_SAMPLES; p++) {
-                if (points[TIME_SAMPLES][p].distanceToSqr(center) < nearest.distanceToSqr(center)) {
-                    nearest = points[TIME_SAMPLES][p];
-                    contactBladeIndex = p;
-                }
+        if (nearestPoint == null) {
+            return null; // no usable collider: unlocated (claimed, so no crosshair guess)
+        }
+        contacts.sort(java.util.Comparator.comparingDouble(Contact::order));
+        java.util.Set<BodyPart> crossed = new java.util.LinkedHashSet<>();
+        contacts.forEach(c -> crossed.add(c.part()));
+        Contact chosen = null;
+        BodyPart choice = choose(contacts.stream().map(Contact::part).toList(), desired);
+        for (Contact c : contacts) {
+            if (c.part() == choice) {
+                chosen = c;
+                break;
             }
-            part = frame.nearest(nearest, missing);
-            contact = nearest;
-            motion = points[TIME_SAMPLES][contactBladeIndex].subtract(points[0][contactBladeIndex]);
+        }
+        BodyPart part;
+        Vec3 contact;
+        Vec3 motion;
+        Vec3 axis;
+        int contactBladeIndex;
+        boolean nearestFallback = chosen == null;
+        if (chosen != null) {
+            part = chosen.part();
+            contact = chosen.point();
+            motion = chosen.motion();
+            axis = chosen.axis();
+            contactBladeIndex = chosen.bladeIndex();
+        } else {
+            // Epic Fight's collider box (larger than the zones) touched the creature but no blade point of the posed
+            // collider entered a zone in this tick: the zone nearest to the collider point closest to the body.
+            // Documented approximation, logged as such; never a missing part and never the crosshair.
+            part = frame.nearest(nearestPoint, missing);
+            contact = nearestPoint;
+            motion = nearestMotion;
+            axis = nearestAxis;
+            contactBladeIndex = nearestIndex;
         }
         if (motion.lengthSqr() < 1.0E-6) {
             motion = target.getBoundingBox().getCenter().subtract(attacker.getEyePosition());
         }
         Vec3 dir = motion.normalize();
-        Vec3 axis = points[TIME_SAMPLES][BLADE_SAMPLES - 1].subtract(points[TIME_SAMPLES][0]);
         AttackType type = refine(baseType, dir, axis, contactBladeIndex);
+        lastDecision = new Decision(desired, part, crossed, nearestFallback, animationName, colliders.length);
         if (Boolean.getBoolean("realisticdismemberment.debugHits")) {
-            RealisticDismemberment.LOGGER.info("EF hit: weapon={} category={} base={} final={} bladeIndex={} along={}", weapon,
-                    EpicFightCapabilities.getItemStackCapability(weapon).getWeaponCategory(), baseType, type, contactBladeIndex,
-                    axis.lengthSqr() > 1.0E-6 ? Math.abs(dir.dot(axis.normalize())) : -1);
+            RealisticDismemberment.LOGGER.info("EF hit: animation={} phase={} pairs={} desired={} crossed={} actual={}{} weapon={} type={}",
+                    animationName, phaseOrder, colliders.length, desired, crossed, part, nearestFallback ? " (nearest-zone approximation)" : "",
+                    weapon, type);
         }
-        return new HitInfo(part, contact, dir, type, force, weapon, attacker, this.name(), HitShape.POINT);
+        return new HitInfo(part, contact, dir, type, force, weapon, attacker, nearestFallback ? this.name() + "-nearest" : this.name(), HitShape.POINT);
     }
 
     /**

@@ -183,7 +183,9 @@ public final class CombatStateGameTests {
                 List<HitInfo> hits = HITS.getOrDefault(c.target(), List.of());
                 helper.assertTrue(hits.size() >= 2, c.item() + ": waiting for hits (" + hits.size() + ")");
                 for (HitInfo hit : hits) {
-                    helper.assertTrue(hit.source().equals("epicfight"), c.item() + " hit located by " + hit.source());
+                    // "epicfight-nearest": Epic Fight's collider touched the box but no posed blade point entered a zone in
+                    // that tick; the adapter used the nearest zone (labelled as such since 0.5.1)
+                    helper.assertTrue(hit.source().startsWith("epicfight"), c.item() + " hit located by " + hit.source());
                     helper.assertTrue(c.allowed().contains(hit.type()), c.item() + " produced " + hit.type() + " (weapon seen: " + hit.weapon() + ")");
                 }
             }
