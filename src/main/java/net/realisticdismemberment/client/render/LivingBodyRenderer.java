@@ -119,6 +119,11 @@ public final class LivingBodyRenderer {
 
     private static void apply(LivingEntity entity, EntityModel<?> model, BodyState state, float partialTick) {
         ClientModelMappings.ResolvedModel resolved = ClientModelMappings.resolve(model);
+        if (DEBUG_EXTERNAL && debugLines++ < 400) {
+            net.realisticdismemberment.RealisticDismemberment.LOGGER.info("[external animation] apply {} model {} resolved {} hat {} head {}",
+                    entity.getId(), model.getClass().getSimpleName(), resolved != null,
+                    resolved == null ? null : resolved.part("hat"), resolved == null ? null : resolved.part("head"));
+        }
         if (resolved == null) {
             return;
         }
