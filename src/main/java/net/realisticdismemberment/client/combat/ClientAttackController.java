@@ -76,7 +76,35 @@ public final class ClientAttackController {
     private static AttackResultPayload lastResult;
     private static int results;
 
+    /** Development/testing: delays this client's outgoing attack packets (simulated network latency). */
+    private static final int SIMULATED_LATENCY_MS = Integer.getInteger("realisticdismemberment.simulatedLatencyMs", 0);
+    private static final java.util.List<Object[]> OUTGOING = new java.util.ArrayList<>();
+
     private ClientAttackController() {}
+
+    private static void send(net.minecraft.network.protocol.common.custom.CustomPacketPayload payload) {
+        if (SIMULATED_LATENCY_MS <= 0) {
+            PacketDistributor.sendToServer(payload);
+        } else {
+            OUTGOING.add(new Object[] {Util.getMillis() + SIMULATED_LATENCY_MS, payload});
+        }
+    }
+
+    /** Sends a payload exactly as given (testing only: lets a test client send forged or repeated packets). */
+    public static void sendRaw(net.minecraft.network.protocol.common.custom.CustomPacketPayload payload) {
+        PacketDistributor.sendToServer(payload);
+    }
+
+    private static void flushOutgoing() {
+        long now = Util.getMillis();
+        OUTGOING.removeIf(o -> {
+            if ((long) o[0] <= now) {
+                PacketDistributor.sendToServer((net.minecraft.network.protocol.common.custom.CustomPacketPayload) o[1]);
+                return true;
+            }
+            return false;
+        });
+    }
 
     // ------------------------------------------------------------------ state
 
@@ -197,7 +225,7 @@ public final class ClientAttackController {
         stabRequested = false;
         startItem = player.getMainHandItem().copy();
         aim = ClientConfig.COMBAT_MODE.get() == ClientConfig.CombatMode.HYBRID && ClientConfig.TARGET_LOCK.get() ? findAim(mc, player) : null;
-        PacketDistributor.sendToServer(new AttackStartPayload(anim.attackId));
+        send(new AttackStartPayload(anim.attackId));
         return true;
     }
 
@@ -244,6 +272,7 @@ public final class ClientAttackController {
 
     /** Called every client tick: releases or cancels the wind-up. */
     public static void tick(Minecraft mc) {
+        flushOutgoing();
         LocalPlayer player = mc.player;
         long now = Util.getMillis();
         ANIMS.entrySet().removeIf(e -> phase(e.getValue(), now) == Phase.IDLE && e.getValue().release >= 0);
@@ -292,7 +321,7 @@ public final class ClientAttackController {
         anim.yaw = rotation[0];
         anim.pitch = rotation[1];
         int windupMs = (int) (now - anim.windupStart);
-        PacketDistributor.sendToServer(new AttackReleasePayload(anim.attackId, anim.direction.ordinal(), windupMs,
+        send(new AttackReleasePayload(anim.attackId, anim.direction.ordinal(), windupMs,
                 a == null ? -1 : a.targetId(), a == null ? 0 : a.right(), a == null ? 0 : a.up(), a == null ? 0 : a.forward()));
         if (!ClientConfig.LOCAL_ANIMATION_PREDICTION.get()) {
             anim.predicted = false;
@@ -340,6 +369,10 @@ public final class ClientAttackController {
             return; // already animated locally
         }
         long now = Util.getMillis();
+        if (Boolean.getBoolean("realisticdismemberment.logSwings")) {
+            RealisticDismemberment.LOGGER.info("MP-CLIENT {} sees swing of {}: attack {} phase {} direction {}", mc.getUser().getName(),
+                    player.getGameProfile().getName(), payload.attackId(), payload.phase(), AttackDirection.byIndex(payload.direction()));
+        }
         switch (payload.phase()) {
             case SwingPayload.WINDUP -> {
                 WeaponCombatProfile profile = WeaponProfileRegistry.of(player.getMainHandItem());
@@ -382,6 +415,10 @@ public final class ClientAttackController {
     public static void onResult(AttackResultPayload payload) {
         lastResult = payload;
         results++;
+        if (Boolean.getBoolean("realisticdismemberment.logSwings")) {
+            RealisticDismemberment.LOGGER.info("MP-CLIENT {} attack {} result: accepted={} creatures={} parts={} {}", Minecraft.getInstance().getUser().getName(),
+                    payload.attackId(), payload.accepted(), payload.creatures(), payload.parts(), payload.detail());
+        }
         RealisticDismemberment.LOGGER.debug("Attack {} result: accepted={} creatures={} parts={} {}", payload.attackId(), payload.accepted(),
                 payload.creatures(), payload.parts(), payload.detail());
     }

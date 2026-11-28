@@ -46,12 +46,39 @@ public final class HitReactions {
         } else if (heavy || critical) {
             // interrupts the current action (bow, shield, eating, attack wind-up) and freezes the target briefly
             CombatStates.stagger(target, critical ? 24 : 12);
+        } else {
+            partReaction(target, hit, outcome);
+        }
+        if (hit.part() == BodyPart.TORSO && hit.type() != net.realisticdismemberment.hit.AttackType.OTHER && hit.shape() == net.realisticdismemberment.hit.HitShape.POINT) {
+            // a blow to the trunk shoves the body along the blow
+            Vec3 push = hit.direction().multiply(1.0, 0.0, 1.0);
+            if (push.lengthSqr() > 1.0E-4) {
+                push = push.normalize().scale(0.08 * Math.min(2.0F, hit.force()));
+                target.push(push.x, 0.0, push.z);
+                target.hurtMarked = true;
+            }
         }
         // a severed limb flinches the body away from the blow
         if (!outcome.severed.isEmpty()) {
             Vec3 push = hit.direction().multiply(1.0, 0.0, 1.0).normalize().scale(0.25);
             target.push(push.x, 0.1, push.z);
             target.hurtMarked = true;
+        }
+    }
+
+    /**
+     * Lighter, part-specific reactions to an ordinary blow: a hit on a leg makes the creature stumble, a hit on the head
+     * dazes it, a cut arm flinches (its next attack is delayed). All are short staggers, so the AI keeps running.
+     */
+    private static void partReaction(LivingEntity target, HitInfo hit, InjuryOutcome outcome) {
+        if (outcome.partDamageRatio < 0.12F) {
+            return;
+        }
+        switch (hit.part().kind()) {
+            case LEG -> CombatStates.stagger(target, 6);
+            case HEAD, NECK -> CombatStates.stagger(target, 10);
+            case ARM -> CombatStates.stagger(target, 4);
+            default -> { }
         }
     }
 

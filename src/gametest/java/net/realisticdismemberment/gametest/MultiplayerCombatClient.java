@@ -1,0 +1,94 @@
+package net.realisticdismemberment.gametest;
+
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Zombie;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.realisticdismemberment.RealisticDismemberment;
+import net.realisticdismemberment.bodypart.BodyPart;
+import net.realisticdismemberment.client.combat.ClientAttackController;
+import net.realisticdismemberment.combat.direction.AimFrame;
+import net.realisticdismemberment.combat.direction.AttackDirection;
+import net.realisticdismemberment.combat.network.AttackReleasePayload;
+import net.realisticdismemberment.combat.network.AttackStartPayload;
+
+/**
+ * Multiplayer client half of the directional combat scenario: on a chat order from the server ({@code RD_DIR <part>
+ * <direction>}) this client really attacks, through the attack key and raw mouse counts, like {@link CombatInputCheck};
+ * {@code RD_FORGE} makes it send forged and repeated packets the server must refuse.
+ */
+@EventBusSubscriber(modid = RealisticDismemberment.MOD_ID, value = Dist.CLIENT)
+public final class MultiplayerCombatClient {
+    private static final boolean ENABLED = "client".equals(System.getProperty("realisticdismemberment.mpcheck"));
+    private static BodyPart aim;
+    private static AttackDirection direction;
+    private static int step = -1;
+
+    private MultiplayerCombatClient() {}
+
+    @SubscribeEvent
+    public static void onChat(ClientChatReceivedEvent event) {
+        if (!ENABLED) {
+            return;
+        }
+        String text = event.getMessage().getString();
+        Minecraft mc = Minecraft.getInstance();
+        if (text.contains("RD_DIR ")) {
+            String[] parts = text.substring(text.indexOf("RD_DIR ")).split(" ");
+            aim = BodyPart.valueOf(parts[1]);
+            direction = AttackDirection.valueOf(parts[2]);
+            step = 0;
+            RealisticDismemberment.LOGGER.info("MP-CLIENT {} attacks {} with {}", mc.getUser().getName(), aim, direction);
+        } else if (text.contains("RD_FORGE_EF")) {
+            // in Epic Fight battle mode: a directional start the server must refuse
+            ClientAttackController.sendRaw(new AttackStartPayload(900000));
+            RealisticDismemberment.LOGGER.info("MP-CLIENT {} sent a directional start while in Epic Fight mode", mc.getUser().getName());
+        } else if (text.contains("RD_FORGE")) {
+            Zombie zombie = target(mc);
+            int id = zombie == null ? -1 : zombie.getId();
+            // a repeated (old) attack id, a release that was never started, an absurd wind-up for a fresh attack
+            ClientAttackController.sendRaw(new AttackStartPayload(1));
+            ClientAttackController.sendRaw(new AttackReleasePayload(777777, AttackDirection.OVERHEAD.ordinal(), 300, id, 0, 1, 0));
+            ClientAttackController.sendRaw(new AttackStartPayload(800000));
+            ClientAttackController.sendRaw(new AttackReleasePayload(800000, AttackDirection.STAB.ordinal(), 600000, id, 0, 1.2F, 0));
+            RealisticDismemberment.LOGGER.info("MP-CLIENT {} sent forged packets", mc.getUser().getName());
+        }
+    }
+
+    private static Zombie target(Minecraft mc) {
+        return mc.level.getEntitiesOfClass(Zombie.class, mc.player.getBoundingBox().inflate(8)).stream().findFirst().orElse(null);
+    }
+
+    @SubscribeEvent
+    public static void onTick(ClientTickEvent.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!ENABLED || step < 0 || mc.player == null) {
+            return;
+        }
+        step++;
+        LivingEntity zombie = target(mc);
+        if (step == 2 && zombie != null) {
+            var point = CombatInputCheck.AimTargets.zone(zombie, aim);
+            float[] rotation = AimFrame.rotation(point.subtract(mc.player.getEyePosition()));
+            mc.player.setYRot(rotation[0]);
+            mc.player.setXRot(rotation[1]);
+        }
+        if (step == 5) {
+            KeyMapping.click(mc.options.keyAttack.getKey());
+            KeyMapping.set(mc.options.keyAttack.getKey(), true);
+        }
+        if (step > 6 && step <= 14) {
+            mc.mouseHandler.accumulatedDX += direction.sx() * 9.0;
+            mc.mouseHandler.accumulatedDY += direction.sy() * 9.0;
+        }
+        if (step == 18) {
+            KeyMapping.set(mc.options.keyAttack.getKey(), false);
+            step = -1;
+        }
+    }
+}

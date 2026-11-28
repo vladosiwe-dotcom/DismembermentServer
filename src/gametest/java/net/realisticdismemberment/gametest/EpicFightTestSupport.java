@@ -22,6 +22,27 @@ final class EpicFightTestSupport {
         return patch.isStunned() || patch.getEntityState().hurt();
     }
 
+    /** Puts any player (mock players included) in Epic Fight or vanilla mode; false when it has no player patch. */
+    static boolean setMode(net.minecraft.world.entity.player.Player player, boolean epicFight) {
+        yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch<?> patch =
+                EpicFightCapabilities.getEntityPatch(player, yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch.class);
+        if (patch == null) {
+            return false;
+        }
+        patch.toMode(epicFight ? yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch.PlayerMode.EPICFIGHT
+                : yesman.epicfight.world.capabilities.entitypatch.player.PlayerPatch.PlayerMode.VANILLA, false);
+        return true;
+    }
+
+    /** Switches a server player to Epic Fight's vanilla (non-battle) mode, synchronised to the client. */
+    static void vanillaMode(net.minecraft.server.level.ServerPlayer player) {
+        yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch patch =
+                EpicFightCapabilities.getEntityPatch(player, yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch.class);
+        if (patch != null) {
+            patch.toVanillaMode(true);
+        }
+    }
+
     /** Switches a server player to Epic Fight's battle mode (synchronised to the client by Epic Fight). */
     static void battleMode(net.minecraft.server.level.ServerPlayer player) {
         yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch patch =

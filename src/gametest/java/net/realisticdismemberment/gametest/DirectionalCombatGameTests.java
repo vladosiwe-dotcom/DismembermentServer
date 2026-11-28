@@ -378,6 +378,53 @@ public final class DirectionalCombatGameTests {
         expectWound(helper, AttackDirection.STAB, BodyPart.TORSO, Set.of(net.realisticdismemberment.bodypart.BodyState.WOUND_PUNCTURE));
     }
 
+    // ------------------------------------------------------------------ reactions
+
+    private static void expectReaction(GameTestHelper helper, BodyPart aim, AttackDirection direction, java.util.function.BiConsumer<Zombie, Vec3> check) {
+        Zombie zombie = target(helper, 4.5);
+        zombie.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1.0); // vanilla knock-back off: only the mod's reactions move it
+        zombie.getAttribute(Attributes.MAX_HEALTH).setBaseValue(40.0);
+        zombie.setHealth(40.0F);
+        Vec3 start = zombie.position();
+        Player player = attacker(helper, 4.5, new ItemStack(Items.NETHERITE_SWORD));
+        swing(helper, player, zombie, aim, direction, 14, result -> check.accept(zombie, start));
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void legHitStumbles(GameTestHelper helper) {
+        expectReaction(helper, BodyPart.RIGHT_LEG, AttackDirection.LEFT_TO_RIGHT, (zombie, start) -> {
+            helper.assertTrue(net.realisticdismemberment.combat.CombatStates.has(zombie, net.realisticdismemberment.combat.CombatState.STAGGER)
+                    || net.realisticdismemberment.combat.CombatStates.has(zombie, net.realisticdismemberment.combat.CombatState.KNOCKDOWN)
+                    || net.realisticdismemberment.combat.CombatStates.has(zombie, net.realisticdismemberment.combat.CombatState.CRAWLING),
+                    "a blow to the leg makes it stumble: " + net.realisticdismemberment.combat.CombatStates.states(zombie));
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void headHitDazes(GameTestHelper helper) {
+        expectReaction(helper, BodyPart.HEAD, AttackDirection.OVERHEAD, (zombie, start) -> {
+            helper.assertTrue(net.realisticdismemberment.combat.CombatStates.has(zombie, net.realisticdismemberment.combat.CombatState.STAGGER) || !zombie.isAlive(),
+                    "a blow to the head dazes it: " + net.realisticdismemberment.combat.CombatStates.states(zombie));
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void torsoThrustShoves(GameTestHelper helper) {
+        Zombie[] z = new Zombie[1];
+        Vec3[] s0 = new Vec3[1];
+        expectReaction(helper, BodyPart.TORSO, AttackDirection.STAB, (zombie, start) -> {
+            z[0] = zombie;
+            s0[0] = start;
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(z[0] != null, "swing done");
+            double moved = z[0].getZ() - s0[0].z;
+            helper.assertTrue(moved > 0.05, "a thrust to the trunk shoves it back along the blow, moved " + moved);
+        });
+    }
+
     // ------------------------------------------------------------------ damage and charge
 
     /** A fully charged swing deals more than a quick one; both go through the normal damage pipeline. */
@@ -496,6 +543,41 @@ public final class DirectionalCombatGameTests {
             helper.assertTrue(DAMAGE_EVENTS.getOrDefault(far, new AtomicInteger()).get() == 0, "far zombie untouched");
             helper.succeed();
         });
+    }
+
+    // ------------------------------------------------------------------ one combat system per attack
+
+    /**
+     * Exactly one combat system owns a player's attacks: while another adapter (Epic Fight's battle mode) owns the
+     * player, directional attacks are refused, so one blow is never processed by two systems.
+     */
+    @GameTest(template = ARENA, timeoutTicks = 20)
+    public static void oneCombatSystemOwnsAttacks(GameTestHelper helper) {
+        listen();
+        Player player = attacker(helper, 4.5, new ItemStack(Items.IRON_SWORD));
+        net.realisticdismemberment.combat.integration.CombatAdapters.register(new net.realisticdismemberment.combat.integration.CombatAdapter() {
+            @Override
+            public String name() {
+                return "test_owner";
+            }
+
+            @Override
+            public boolean owns(Player p) {
+                return p.getTags().contains("rd_owned");
+            }
+        });
+        player.addTag("rd_owned");
+        helper.assertTrue(!ServerAttackController.start(player, new AttackStartPayload(IDS.getAndAdd(10))), "owned by another system: refused");
+        helper.assertTrue(lastRejection(player).contains("test_owner"), "reason names the owner: " + lastRejection(player));
+        player.removeTag("rd_owned");
+        if (net.neoforged.fml.ModList.get().isLoaded("epicfight") && EpicFightTestSupport.setMode(player, true)) {
+            helper.assertTrue(!ServerAttackController.start(player, new AttackStartPayload(IDS.getAndAdd(10))), "Epic Fight battle mode: refused");
+            helper.assertTrue(lastRejection(player).contains("epicfight"), "owned by Epic Fight: " + lastRejection(player));
+            EpicFightTestSupport.setMode(player, false);
+            RealisticDismemberment.LOGGER.info("Epic Fight battle mode owns the attacks; vanilla mode gives them back");
+        }
+        helper.assertTrue(ServerAttackController.start(player, new AttackStartPayload(IDS.getAndAdd(10))), "vanilla mode: directional attack accepted");
+        helper.succeed();
     }
 
     // ------------------------------------------------------------------ weapon profiles

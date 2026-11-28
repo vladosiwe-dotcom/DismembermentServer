@@ -55,6 +55,9 @@ public final class CombatInputCheck {
         CASES.add(new Case("left-to-right, 400 dpi mouse (few counts)", BodyPart.RIGHT_LEG, AttackDirection.LEFT_TO_RIGHT, 3, 0, s, false, null));
         CASES.add(new Case("left-to-right, 3200 dpi mouse (many counts)", BodyPart.RIGHT_LEG, AttackDirection.LEFT_TO_RIGHT, 24, 0, s, false, null));
         CASES.add(new Case("no gesture: default direction", BodyPart.TORSO, AttackDirection.LEFT_TO_RIGHT, 0, 0, s, false, null));
+        // third person (camera in front of the player) to see the arm and weapon follow the path
+        CASES.add(new Case("third person: overhead", BodyPart.HEAD, AttackDirection.OVERHEAD, 0, 9, s, false, "combat_3p_overhead"));
+        CASES.add(new Case("third person: right-to-left", BodyPart.TORSO, AttackDirection.RIGHT_TO_LEFT, -9, 0, s, false, "combat_3p_r2l"));
     }
 
     private static int ticks;
@@ -116,6 +119,7 @@ public final class CombatInputCheck {
             server(mc, "summon zombie 0.5 -60 2.7 {NoAI:1b,Silent:1b,Rotation:[180f,0f],Tags:[\"cc\"],ArmorItems:[{},{},{},{id:\"leather_helmet\",count:1}],"
                     + "attributes:[{id:\"minecraft:generic.max_health\",base:1000.0d},{id:\"minecraft:generic.knockback_resistance\",base:1.0d}],Health:1000f}");
             mc.options.sensitivity().set(c.sensitivity());
+            mc.options.setCameraType(c.name().startsWith("third person") ? net.minecraft.client.CameraType.THIRD_PERSON_BACK : net.minecraft.client.CameraType.FIRST_PERSON);
         }
         Case c = CASES.get(index);
         phaseTick++;
@@ -151,8 +155,12 @@ public final class CombatInputCheck {
             REPORT.add(String.format("%-45s camera turned %.2f deg during the wind-up", c.name(), turned));
             KeyMapping.set(mc.options.keyAttack.getKey(), false);
         }
-        if (phaseTick == 36 && c.screenshot() != null) {
-            shot(mc, c.screenshot() + "_active.png");
+        if (phaseTick >= 33 && phaseTick <= 36 && c.screenshot() != null) {
+            shot(mc, c.screenshot() + "_active" + (phaseTick - 32) + ".png");
+        }
+        if (phaseTick == 60 && c.screenshot() != null && !c.name().startsWith("third person")) {
+            // the wound the blow left, seen from the front
+            shot(mc, c.screenshot() + "_wound.png");
         }
     }
 

@@ -68,12 +68,15 @@ neoForge {
             gameDirectory = project.file('run-mp/clientA')
             programArguments.addAll('--quickPlayMultiplayer', 'localhost:25565', '--username', 'RD_A', '--width', '960', '--height', '540')
             systemProperty 'realisticdismemberment.mpcheck', 'client'
+            systemProperty 'realisticdismemberment.logSwings', 'true'
         }
         mpClientB {
             client()
             gameDirectory = project.file('run-mp/clientB')
             programArguments.addAll('--quickPlayMultiplayer', 'localhost:25565', '--username', 'RD_B', '--width', '960', '--height', '540')
             systemProperty 'realisticdismemberment.mpcheck', 'client'
+            systemProperty 'realisticdismemberment.logSwings', 'true'
+            systemProperty 'realisticdismemberment.simulatedLatencyMs', project.findProperty('latencyB') ?: '0'
         }
         gameTestServer {
             type = 'gameTestServer'

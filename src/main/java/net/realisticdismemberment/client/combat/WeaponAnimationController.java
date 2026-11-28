@@ -112,13 +112,35 @@ public final class WeaponAnimationController {
                 .add(0.0F, 0.0F, -pose.thrust() * pose.blend());
         poseStack.translate(hand.x, hand.y, hand.z);
         // the item sprite runs from the handle (lower left) to the tip (upper right): turn that diagonal onto the blade
-        Vector3f spriteAxis = new Vector3f(1.0F, 1.0F, 0.0F).normalize();
-        poseStack.mulPose(new Quaternionf().rotationTo(spriteAxis, blade));
+        poseStack.mulPose(spriteOrientation(blade));
         poseStack.scale(0.62F, 0.62F, 0.62F);
         poseStack.translate(0.38F, 0.38F, 0.0F);
         mc.getItemRenderer().renderStatic(mc.player, stack, ItemDisplayContext.NONE, false, poseStack, event.getMultiBufferSource(),
                 mc.level, event.getPackedLight(), net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, mc.player.getId());
         poseStack.popPose();
+    }
+
+    /**
+     * Rotation that lays the flat item sprite along the blade: the sprite's handle-to-tip diagonal onto the blade
+     * direction, and the sprite's face turned as much as possible towards the camera (+z), so the weapon never shows
+     * edge-on whatever the direction of the swing.
+     */
+    static Quaternionf spriteOrientation(Vector3f blade) {
+        Vector3f x = new Vector3f(blade).normalize();
+        Vector3f z = new Vector3f(0.0F, 0.0F, 1.0F).sub(new Vector3f(x).mul(x.z()));
+        if (z.lengthSquared() < 1.0E-4F) {
+            z.set(0.0F, 1.0F, 0.0F).sub(new Vector3f(x).mul(x.y()));
+        }
+        z.normalize();
+        Vector3f y = new Vector3f(z).cross(x).normalize();
+        // sprite basis: diagonal u, in-plane perpendicular v, normal n
+        Vector3f u = new Vector3f(1.0F, 1.0F, 0.0F).normalize();
+        Vector3f n = new Vector3f(0.0F, 0.0F, 1.0F);
+        Vector3f v = new Vector3f(n).cross(u).normalize();
+        org.joml.Matrix3f target = new org.joml.Matrix3f(x, y, z);
+        org.joml.Matrix3f source = new org.joml.Matrix3f(u, v, n);
+        org.joml.Matrix3f rotation = target.mul(source.transpose(new org.joml.Matrix3f()), new org.joml.Matrix3f());
+        return new Quaternionf().setFromNormalized(rotation);
     }
 
     /** Third person: right arm aimed so that the held weapon points along the blade. Call after {@code setupAnim}. */
@@ -141,14 +163,14 @@ public final class WeaponAnimationController {
         double f = d.dot(forward);
         double r = d.dot(right);
         double u = d.y;
-        // the held item points along the arm's front: with the arm hanging it points forward, with the arm raised
-        // forward it points up. So the arm's pitch is minus the blade's elevation, its yaw the blade's azimuth.
+        // the arm reaches along the blade, so it sweeps the same path the blade does: an arm hanging down has
+        // xRot 0, pointing forward -PI/2, pointing up -PI; the yaw turns it around the vertical
         float elevation = (float) Math.atan2(u, Math.sqrt(f * f + r * r));
         float azimuth = (float) Math.atan2(r, f);
         ModelPart arm = entity.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? humanoid.rightArm : humanoid.leftArm;
         float b = pose.blend();
-        arm.xRot = Mth.lerp(b, arm.xRot, -elevation - 0.25F);
-        arm.yRot = Mth.lerp(b, arm.yRot, -azimuth);
+        arm.xRot = Mth.lerp(b, arm.xRot, -Mth.HALF_PI - elevation);
+        arm.yRot = Mth.lerp(b, arm.yRot, azimuth);
         arm.zRot = Mth.lerp(b, arm.zRot, 0.0F);
         if (pose.thrust() != 0.0F) {
             arm.z += -pose.thrust() * 6.0F * b;
