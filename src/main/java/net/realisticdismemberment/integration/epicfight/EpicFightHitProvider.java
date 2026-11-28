@@ -59,10 +59,32 @@ public final class EpicFightHitProvider implements HitContextProvider {
     @Nullable
     private static final Field MULTI_COLLIDERS = field(MultiCollider.class, "colliders");
 
-    /** Weapon geometry in joint space: blade base, blade tip. */
-    private record Blade(Vec3 base, Vec3 tip) {
+    /** Weapon geometry in joint space: blade base, blade tip, and the box's two shorter half extents. */
+    private record Blade(Vec3 base, Vec3 tip, Vec3 side1, Vec3 side2) {
+        Blade(Vec3 base, Vec3 tip) {
+            this(base, tip, Vec3.ZERO, Vec3.ZERO);
+        }
+
         Vec3 at(float f) {
             return this.base.add(this.tip.subtract(this.base).scale(f));
+        }
+
+        /**
+         * Points filling the collider box: {@link #BLADE_SAMPLES} along the long axis times a 3x3 cross-section, so the
+         * sweep covers the volume Epic Fight tests, not only its axis. Index = along * 9 + section.
+         */
+        Vec3[] volume() {
+            Vec3[] points = new Vec3[BLADE_SAMPLES * 9];
+            for (int a = 0; a < BLADE_SAMPLES; a++) {
+                Vec3 p = this.at(a / (float) (BLADE_SAMPLES - 1));
+                int i = 0;
+                for (int u = -1; u <= 1; u++) {
+                    for (int v = -1; v <= 1; v++) {
+                        points[a * 9 + i++] = p.add(this.side1.scale(u)).add(this.side2.scale(v));
+                    }
+                }
+            }
+            return points;
         }
     }
 
@@ -188,31 +210,38 @@ public final class EpicFightHitProvider implements HitContextProvider {
             }
             Collider collider = pair.getSecond() != null ? pair.getSecond() : patch.getColliderMatching(phase.getHand());
             Blade blade = blade(collider);
-            Vec3[][] points = new Vec3[TIME_SAMPLES + 1][BLADE_SAMPLES];
+            Vec3[] local = blade.volume();
+            Vec3[][] points = new Vec3[TIME_SAMPLES + 1][local.length];
             for (int k = 0; k <= TIME_SAMPLES; k++) {
                 float t = prevTime + (time - prevTime) * k / TIME_SAMPLES;
                 OpenMatrix4f transform = jointToWorld(patch, attack, armature, joint, t);
-                for (int p = 0; p < BLADE_SAMPLES; p++) {
-                    points[k][p] = toWorld(transform, blade.at(p / (float) (BLADE_SAMPLES - 1)));
+                for (int p = 0; p < local.length; p++) {
+                    points[k][p] = toWorld(transform, local[p]);
                 }
             }
-            Vec3 axis = points[TIME_SAMPLES][BLADE_SAMPLES - 1].subtract(points[TIME_SAMPLES][0]);
+            // axis through the box centre: along index 0 and the last, cross-section centre (index 4)
+            Vec3 axis = points[TIME_SAMPLES][(BLADE_SAMPLES - 1) * 9 + 4].subtract(points[TIME_SAMPLES][4]);
             for (int k = 1; k <= TIME_SAMPLES; k++) {
-                for (int p = 0; p < BLADE_SAMPLES; p++) {
+                for (int p = 0; p < local.length; p++) {
                     Vec3 a = points[k - 1][p];
                     Vec3 b = points[k][p];
                     for (BodyFrame.SegmentHit hit : frame.segmentAll(a, b, missing)) {
-                        contacts.add(new Contact(hit.part(), k - 1 + hit.fraction(), a.add(b.subtract(a).scale(hit.fraction())), b.subtract(a), p, axis));
+                        contacts.add(new Contact(hit.part(), k - 1 + hit.fraction(), a.add(b.subtract(a).scale(hit.fraction())), b.subtract(a), p / 9, axis));
                     }
                 }
             }
-            for (int p = 0; p < BLADE_SAMPLES; p++) {
+            // the collider box at the last moment (inside a zone without having crossed into it during the interval)
+            for (int p = 0; p < local.length; p++) {
                 Vec3 q = points[TIME_SAMPLES][p];
+                BodyFrame.SegmentHit inside = frame.segment(q, q, missing);
+                if (inside != null) {
+                    contacts.add(new Contact(inside.part(), TIME_SAMPLES, q, q.subtract(points[TIME_SAMPLES - 1][p]), p / 9, axis));
+                }
                 if (nearestPoint == null || q.distanceToSqr(center) < nearestPoint.distanceToSqr(center)) {
                     nearestPoint = q;
                     nearestMotion = q.subtract(points[0][p]);
                     nearestAxis = axis;
-                    nearestIndex = p;
+                    nearestIndex = p / 9;
                 }
             }
         }
@@ -324,18 +353,23 @@ public final class EpicFightHitProvider implements HitContextProvider {
             Vec3[] vertices = read(OBB_VERTICES, shape, Vec3[].class);
             if (vertices != null && vertices.length > 1 && vertices[1] != null) {
                 Vec3 half = new Vec3(Math.abs(vertices[1].x), Math.abs(vertices[1].y), Math.abs(vertices[1].z));
+                Vec3 ax = new Vec3(half.x, 0, 0);
+                Vec3 ay = new Vec3(0, half.y, 0);
+                Vec3 az = new Vec3(0, 0, half.z);
                 Vec3 axis;
+                Vec3 s1;
+                Vec3 s2;
                 if (half.z >= half.x && half.z >= half.y) {
-                    axis = new Vec3(0, 0, half.z);
+                    axis = az; s1 = ax; s2 = ay;
                 } else if (half.y >= half.x) {
-                    axis = new Vec3(0, half.y, 0);
+                    axis = ay; s1 = ax; s2 = az;
                 } else {
-                    axis = new Vec3(half.x, 0, 0);
+                    axis = ax; s1 = ay; s2 = az;
                 }
                 // the base is the end nearer to the joint (the hand), the tip the far end
                 Vec3 a = center.subtract(axis);
                 Vec3 b = center.add(axis);
-                return a.lengthSqr() <= b.lengthSqr() ? new Blade(a, b) : new Blade(b, a);
+                return a.lengthSqr() <= b.lengthSqr() ? new Blade(a, b, s1, s2) : new Blade(b, a, s1, s2);
             }
         }
         return new Blade(center, center);

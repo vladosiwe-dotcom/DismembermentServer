@@ -94,7 +94,8 @@ public final class VisualCheck {
         return steps;
     }
 
-    private static final boolean COMBAT = "combat".equals(System.getProperty("realisticdismemberment.visualcheck"));
+    private static final boolean COMBAT = "combat".equals(System.getProperty("realisticdismemberment.visualcheck"))
+            || "efcombat".equals(System.getProperty("realisticdismemberment.visualcheck"));
 
     private static final List<Step> SCRIPT = COMBAT ? List.of() : GALLERY ? gallery() : CORE ? core() : List.of(
             new Step(40, List.of(
