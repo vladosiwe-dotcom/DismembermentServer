@@ -102,6 +102,14 @@ configurations {
 
 dependencies {
     compileOnly "maven.modrinth:epic-fight:${epicfight_version}"
+    // Compatibility matrix (client looks only): -PwithEmf=true adds Entity Model Features and its required
+    // Entity Texture Features; -PwithEtf=true adds Entity Texture Features alone.
+    if (project.findProperty('withEmf') == 'true') {
+        localRuntime "maven.modrinth:entity-model-features:${emf_version}"
+    }
+    if (project.findProperty('withEmf') == 'true' || project.findProperty('withEtf') == 'true') {
+        localRuntime "maven.modrinth:entitytexturefeatures:${etf_version}"
+    }
     if (project.findProperty('withEpicFight') != 'false') {
         localRuntime "maven.modrinth:epic-fight:${epicfight_version}"
     }
