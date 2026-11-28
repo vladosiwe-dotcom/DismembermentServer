@@ -103,7 +103,14 @@ public final class LivingBodyRenderer {
         if (d == null || d.entity() != animatedEntity) {
             return;
         }
-        deferred = null;
+        // EMF animates from inside the model's render and may do so more than once per creature (its reset restores
+        // every part's visibility): keep re-applying until the creature's render ends (endRender clears it)
+        LimbRenderPlan previous = PLANS.remove(d.entity());
+        if (previous != null) {
+            for (LimbRenderPlan.Entry entry : previous.entries.values()) {
+                entry.part.visible = entry.ownVisible;
+            }
+        }
         BodyState state = BodyStates.peek(d.entity());
         if (state != null) {
             apply(d.entity(), d.model(), state, d.partialTick());
