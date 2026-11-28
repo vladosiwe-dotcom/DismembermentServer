@@ -1,0 +1,99 @@
+package net.realisticdismemberment.combat.server;
+
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.SweepAttackEvent;
+import net.realisticdismemberment.adapter.CreatureAdapter;
+import net.realisticdismemberment.bodypart.BodyState;
+import net.realisticdismemberment.hit.BodyFrame;
+import net.realisticdismemberment.hit.HitContextProvider;
+import net.realisticdismemberment.hit.HitInfo;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The blade contact the server's swing simulation found, handed to the normal damage pipeline. While the server makes
+ * the attacking player hit a creature (vanilla {@link Player#attack}), this provider answers "where was it hit" with the
+ * real contact, the wind-up charge scales the damage, and vanilla sweep attacks are suppressed (the sweep would damage
+ * creatures the blade never touched). Everything else is the mod's usual processing in
+ * {@link net.realisticdismemberment.core.DismembermentCore} and {@link net.realisticdismemberment.core.DamageProcessor}.
+ */
+public final class DirectionalHits implements HitContextProvider {
+    public static final DirectionalHits INSTANCE = new DirectionalHits();
+
+    private record Current(Player attacker, LivingEntity target, HitInfo hit, float damageScale) {}
+
+    @Nullable
+    private static Current current;
+    private static float dealt;
+
+    private DirectionalHits() {}
+
+    /** Runs {@code attack} with the contact registered; returns the damage the target actually took. */
+    public static float strike(Player attacker, LivingEntity target, @Nullable HitInfo hit, float damageScale, Runnable attack) {
+        Current previous = current;
+        current = new Current(attacker, target, hit, damageScale);
+        dealt = 0.0F;
+        try {
+            attack.run();
+            return dealt;
+        } finally {
+            current = previous;
+        }
+    }
+
+    public static boolean striking(Player player) {
+        return current != null && current.attacker() == player;
+    }
+
+    private static boolean matches(LivingEntity target, DamageSource source) {
+        Current c = current;
+        return c != null && c.target() == target && source.getEntity() == c.attacker() && source.getDirectEntity() == c.attacker();
+    }
+
+    @Override
+    public String name() {
+        return "directional";
+    }
+
+    @Override
+    public int priority() {
+        // after Epic Fight's provider (100), which only claims Epic Fight damage sources; directional contacts are
+        // vanilla player attacks, so the order never matters for them, and the vanilla provider (0) comes after
+        return 90;
+    }
+
+    @Override
+    @Nullable
+    public HitInfo resolve(LivingEntity target, DamageSource source, float amount, CreatureAdapter adapter, BodyState state, BodyFrame frame) {
+        if (!matches(target, source) || current.hit() == null || state.isMissing(current.hit().part())) {
+            return null;
+        }
+        return current.hit();
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onIncoming(LivingIncomingDamageEvent event) {
+        if (matches(event.getEntity(), event.getSource())) {
+            event.setAmount(event.getAmount() * current.damageScale());
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onDamaged(LivingDamageEvent.Post event) {
+        if (matches(event.getEntity(), event.getSource())) {
+            dealt += event.getNewDamage();
+        }
+    }
+
+    @SubscribeEvent
+    public static void onSweep(SweepAttackEvent event) {
+        if (striking(event.getEntity())) {
+            event.setSweeping(false);
+        }
+    }
+}

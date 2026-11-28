@@ -95,6 +95,21 @@ public final class BodyFrame {
         return null;
     }
 
+    /**
+     * True when a world point lies at the height of the neck zone (with a small tolerance) and within the outline of the
+     * head or torso: a blade crossing the body there cuts the neck, even if it first touched the side of the wider head
+     * or torso box.
+     */
+    public boolean atNeckLevel(Vec3 point) {
+        PartZone neck = this.zoneOf(BodyPart.NECK);
+        if (neck == null) {
+            return false;
+        }
+        float[] p = this.toModel(point);
+        return p[1] >= neck.minY() - 0.75F && p[1] <= neck.maxY() + 0.75F
+                && p[0] >= neck.minX() - 2.5F && p[0] <= neck.maxX() + 2.5F && p[2] >= neck.minZ() - 2.5F && p[2] <= neck.maxZ() + 2.5F;
+    }
+
     public float blocksPerPixel() {
         return this.blocksPerPixel;
     }

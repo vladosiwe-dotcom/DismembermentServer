@@ -38,6 +38,7 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity, M extend
             at = @At(value = "INVOKE", shift = At.Shift.AFTER,
                     target = "Lnet/minecraft/client/model/EntityModel;setupAnim(Lnet/minecraft/world/entity/Entity;FFFFF)V"))
     private void realisticdismemberment$afterSetupAnim(T entity, float yaw, float partialTick, PoseStack poseStack, MultiBufferSource buffers, int light, CallbackInfo ci) {
+        net.realisticdismemberment.client.combat.WeaponAnimationController.applyThirdPerson(entity, this.model, partialTick);
         LivingBodyRenderer.afterSetupAnim(entity, this.model, partialTick);
     }
 

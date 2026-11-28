@@ -41,6 +41,7 @@ public final class ClientSetup {
         NeoForge.EVENT_BUS.addListener(ClientSetup::clientTick);
         NeoForge.EVENT_BUS.addListener(ClientSetup::renderHand);
         NeoForge.EVENT_BUS.addListener(ClientSetup::loggingOut);
+        net.realisticdismemberment.client.combat.CombatInputHandler.register();
     }
 
     private static void clientSetup(FMLClientSetupEvent event) {

@@ -43,6 +43,12 @@ public final class RealisticDismemberment {
         NeoForge.EVENT_BUS.register(net.realisticdismemberment.anatomy.AnatomyProfiles.class);
         NeoForge.EVENT_BUS.register(net.realisticdismemberment.weapon.WeaponStatsRegistry.class);
         NeoForge.EVENT_BUS.addListener(DismembermentCommand::register);
+        // directional melee combat (server side; the client half is registered by ClientSetup)
+        NeoForge.EVENT_BUS.register(net.realisticdismemberment.combat.server.ServerAttackController.class);
+        NeoForge.EVENT_BUS.register(net.realisticdismemberment.combat.server.DirectionalHits.class);
+        net.realisticdismemberment.hit.HitResolver.register(net.realisticdismemberment.combat.server.DirectionalHits.INSTANCE);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.AddReloadListenerEvent event) ->
+                event.addListener(new net.realisticdismemberment.combat.weapons.WeaponProfileRegistry()));
 
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
             net.realisticdismemberment.client.ClientSetup.init(modBus);

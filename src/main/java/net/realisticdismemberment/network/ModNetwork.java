@@ -12,10 +12,12 @@ import net.realisticdismemberment.bodypart.BodyState;
 import net.realisticdismemberment.config.DismembermentConfig;
 
 /**
- * All traffic is server to client. Clients never send damage or body state, so they cannot forge injuries.
+ * Server to client: body state, hit effects, combat states, swing animations, attack results. Client to server:
+ * only the intent of a directional attack (start, release); the server validates it and decides every hit itself,
+ * so clients cannot forge hits, damage or injuries.
  */
 public final class ModNetwork {
-    private static final String VERSION = "3";
+    private static final String VERSION = "4";
 
     private ModNetwork() {}
 
@@ -24,6 +26,20 @@ public final class ModNetwork {
         registrar.playToClient(BodyStateSyncPayload.TYPE, BodyStateSyncPayload.STREAM_CODEC, ModNetwork::handleBodyState);
         registrar.playToClient(HitEffectPayload.TYPE, HitEffectPayload.STREAM_CODEC, ModNetwork::handleHitEffect);
         registrar.playToClient(CombatStatePayload.TYPE, CombatStatePayload.STREAM_CODEC, ModNetwork::handleCombatState);
+        registrar.playToServer(net.realisticdismemberment.combat.network.AttackStartPayload.TYPE, net.realisticdismemberment.combat.network.AttackStartPayload.STREAM_CODEC,
+                net.realisticdismemberment.combat.server.ServerAttackController::handleStart);
+        registrar.playToServer(net.realisticdismemberment.combat.network.AttackReleasePayload.TYPE, net.realisticdismemberment.combat.network.AttackReleasePayload.STREAM_CODEC,
+                net.realisticdismemberment.combat.server.ServerAttackController::handleRelease);
+        registrar.playToClient(net.realisticdismemberment.combat.network.SwingPayload.TYPE, net.realisticdismemberment.combat.network.SwingPayload.STREAM_CODEC, (payload, context) -> {
+            if (FMLEnvironment.dist.isClient()) {
+                net.realisticdismemberment.client.combat.ClientAttackController.onSwing(payload);
+            }
+        });
+        registrar.playToClient(net.realisticdismemberment.combat.network.AttackResultPayload.TYPE, net.realisticdismemberment.combat.network.AttackResultPayload.STREAM_CODEC, (payload, context) -> {
+            if (FMLEnvironment.dist.isClient()) {
+                net.realisticdismemberment.client.combat.ClientAttackController.onResult(payload);
+            }
+        });
     }
 
     private static void handleCombatState(CombatStatePayload payload, IPayloadContext context) {

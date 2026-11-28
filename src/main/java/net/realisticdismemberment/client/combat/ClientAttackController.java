@@ -1,0 +1,396 @@
+package net.realisticdismemberment.client.combat;
+
+import java.util.HashMap;
+import java.util.Map;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.realisticdismemberment.RealisticDismemberment;
+import net.realisticdismemberment.adapter.AdapterRegistry;
+import net.realisticdismemberment.adapter.CreatureAdapter;
+import net.realisticdismemberment.bodypart.BodyPart;
+import net.realisticdismemberment.bodypart.BodyState;
+import net.realisticdismemberment.combat.direction.AttackDirection;
+import net.realisticdismemberment.combat.integration.CombatAdapters;
+import net.realisticdismemberment.combat.network.AttackReleasePayload;
+import net.realisticdismemberment.combat.network.AttackResultPayload;
+import net.realisticdismemberment.combat.network.AttackStartPayload;
+import net.realisticdismemberment.combat.network.SwingPayload;
+import net.realisticdismemberment.combat.server.ServerAttackController;
+import net.realisticdismemberment.combat.weapons.WeaponCombatProfile;
+import net.realisticdismemberment.combat.weapons.WeaponProfileRegistry;
+import net.realisticdismemberment.config.ClientConfig;
+import net.realisticdismemberment.config.DismembermentConfig;
+import net.realisticdismemberment.core.BodyStates;
+import net.realisticdismemberment.hit.BodyFrame;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Client half of directional combat: the local attack's phases (IDLE → WINDUP → RELEASE → ACTIVE → RECOVERY), the
+ * target chosen when the wind-up starts, and the swing animations of every player in view (the own swing is
+ * predicted locally from the release, other players' come from the server). Only start and release are sent; the
+ * server simulates the blade and reports the result.
+ */
+public final class ClientAttackController {
+    public enum Phase { IDLE, WINDUP, RELEASE, ACTIVE, RECOVERY }
+
+    /** Animation of one player's attack. Times are client milliseconds. */
+    public static final class Anim {
+        public int attackId;
+        public WeaponCombatProfile profile;
+        public AttackDirection direction;
+        public long windupStart;
+        public long release = -1;
+        public int activeMs;
+        public int recoveryMs;
+        /** Centre of the swing (aim at release), degrees. */
+        public float yaw;
+        public float pitch;
+        public boolean predicted;
+    }
+
+    /** What the player aimed at when the wind-up started. */
+    public record Aim(int targetId, @Nullable BodyPart part, float right, float up, float forward) {}
+
+    public static final long RELEASE_MS = 50;
+
+    private static final Map<Integer, Anim> ANIMS = new HashMap<>();
+    private static final MouseMotionTracker TRACKER = new MouseMotionTracker();
+    private static int nextAttackId = 1;
+    @Nullable
+    private static Anim local;
+    @Nullable
+    private static Aim aim;
+    private static ItemStack startItem = ItemStack.EMPTY;
+    private static boolean stabRequested;
+    @Nullable
+    private static AttackResultPayload lastResult;
+    private static int results;
+
+    private ClientAttackController() {}
+
+    // ------------------------------------------------------------------ state
+
+    public static Phase phase(@Nullable Anim anim, long now) {
+        if (anim == null) {
+            return Phase.IDLE;
+        }
+        if (anim.release < 0) {
+            return Phase.WINDUP;
+        }
+        long since = now - anim.release;
+        if (since < RELEASE_MS) {
+            return Phase.RELEASE;
+        }
+        if (since < RELEASE_MS + anim.activeMs) {
+            return Phase.ACTIVE;
+        }
+        if (since < RELEASE_MS + anim.activeMs + anim.recoveryMs) {
+            return Phase.RECOVERY;
+        }
+        return Phase.IDLE;
+    }
+
+    public static Phase localPhase() {
+        return phase(local, Util.getMillis());
+    }
+
+    @Nullable
+    public static Anim anim(Entity entity) {
+        return ANIMS.get(entity.getId());
+    }
+
+    @Nullable
+    public static Aim aim() {
+        return aim;
+    }
+
+    public static MouseMotionTracker tracker() {
+        return TRACKER;
+    }
+
+    @Nullable
+    public static AttackResultPayload lastResult() {
+        return lastResult;
+    }
+
+    public static int resultCount() {
+        return results;
+    }
+
+    /** The direction the current gesture would release, for the HUD and the wind-up pose. */
+    public static AttackDirection pendingDirection(WeaponCombatProfile profile) {
+        if (stabRequested && profile.canStab()) {
+            return AttackDirection.STAB;
+        }
+        AttackDirection gesture = TRACKER.direction(Util.getMillis(), ClientConfig.MINIMUM_MOUSE_GESTURE.get());
+        AttackDirection chosen = gesture != null ? gesture : ClientConfig.DEFAULT_ATTACK_DIRECTION.get();
+        if (chosen.isStab() && !profile.canStab()) {
+            chosen = AttackDirection.LEFT_TO_RIGHT;
+        }
+        if (!chosen.isStab() && !profile.canSlash()) {
+            chosen = AttackDirection.STAB;
+        }
+        return chosen;
+    }
+
+    public static void requestStab() {
+        stabRequested = true;
+    }
+
+    private static int windupMin(WeaponCombatProfile p) {
+        return DismembermentConfig.SPEC.isLoaded() ? ServerAttackController.windupMinMs(p) : Math.round(150 * p.windupScale());
+    }
+
+    private static int windupMax(WeaponCombatProfile p) {
+        return DismembermentConfig.SPEC.isLoaded() ? ServerAttackController.windupMaxMs(p) : Math.round(700 * p.windupScale());
+    }
+
+    private static int activeMs(WeaponCombatProfile p) {
+        return DismembermentConfig.SPEC.isLoaded() ? ServerAttackController.activeMs(p) : Math.round(180 * p.activeScale());
+    }
+
+    private static int recoveryMs(WeaponCombatProfile p) {
+        return DismembermentConfig.SPEC.isLoaded() ? ServerAttackController.recoveryMs(p) : Math.round(350 * p.recoveryScale());
+    }
+
+    /** Whether a click with this item should start a directional attack for the local player. */
+    public static boolean directionalWanted(LocalPlayer player) {
+        return ClientConfig.SPEC.isLoaded() && ClientConfig.DIRECTIONAL_ATTACKS.get() && ClientConfig.COMBAT_MODE.get() != ClientConfig.CombatMode.CLASSIC
+                && WeaponProfileRegistry.of(player.getMainHandItem()) != null && CombatAdapters.owner(player).directional()
+                && (!DismembermentConfig.SPEC.isLoaded() || DismembermentConfig.DIRECTIONAL_ENABLED.get());
+    }
+
+    // ------------------------------------------------------------------ local attack
+
+    /** Starts a wind-up. Returns false when the previous attack has not recovered yet. */
+    public static boolean begin(Minecraft mc) {
+        LocalPlayer player = mc.player;
+        long now = Util.getMillis();
+        if (player == null || localPhase() != Phase.IDLE) {
+            return false;
+        }
+        WeaponCombatProfile profile = WeaponProfileRegistry.of(player.getMainHandItem());
+        if (profile == null) {
+            return false;
+        }
+        Anim anim = new Anim();
+        anim.attackId = nextAttackId++;
+        anim.profile = profile;
+        anim.direction = ClientConfig.DEFAULT_ATTACK_DIRECTION.get();
+        anim.windupStart = now;
+        anim.yaw = player.getYRot();
+        anim.pitch = player.getXRot();
+        anim.predicted = true;
+        local = anim;
+        ANIMS.put(player.getId(), anim);
+        TRACKER.reset();
+        stabRequested = false;
+        startItem = player.getMainHandItem().copy();
+        aim = ClientConfig.COMBAT_MODE.get() == ClientConfig.CombatMode.HYBRID && ClientConfig.TARGET_LOCK.get() ? findAim(mc, player) : null;
+        PacketDistributor.sendToServer(new AttackStartPayload(anim.attackId));
+        return true;
+    }
+
+    /** The creature and body part under the crosshair, as an aim point in the creature's own frame. */
+    @Nullable
+    public static Aim findAim(Minecraft mc, LocalPlayer player) {
+        double distance = ClientConfig.TARGET_LOCK_DISTANCE.get();
+        Vec3 eye = player.getEyePosition();
+        Vec3 look = player.getViewVector(1.0F);
+        Vec3 end = eye.add(look.scale(distance));
+        LivingEntity target = null;
+        HitResult hit = mc.hitResult;
+        if (hit instanceof EntityHitResult entityHit && entityHit.getEntity() instanceof LivingEntity living) {
+            target = living;
+        } else {
+            EntityHitResult pick = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(player, eye, end,
+                    player.getBoundingBox().expandTowards(look.scale(distance)).inflate(1.0), e -> e instanceof LivingEntity && e.isPickable() && !e.isSpectator(),
+                    distance * distance);
+            if (pick != null && pick.getEntity() instanceof LivingEntity living) {
+                target = living;
+            }
+        }
+        if (target == null || eye.distanceTo(target.getBoundingBox().getCenter()) > distance + 1.0) {
+            return null;
+        }
+        Vec3 point = target.getBoundingBox().clip(eye, end).orElse(target.getBoundingBox().getCenter());
+        BodyPart part = null;
+        CreatureAdapter adapter = AdapterRegistry.find(target);
+        if (adapter != null) {
+            BodyState state = BodyStates.peek(target);
+            BodyFrame frame = BodyFrame.of(target, adapter.layout(target), net.realisticdismemberment.behavior.BehaviorController.isProne(target));
+            java.util.Set<BodyPart> missing = state == null ? java.util.Set.of() : state.severedParts();
+            BodyFrame.SegmentHit h = frame.segment(eye, end, missing);
+            if (h != null) {
+                part = h.part();
+                point = eye.add(end.subtract(eye).scale(h.fraction()));
+                // aim at the middle of the part's thickness, not its surface
+                point = point.add(look.scale(0.12));
+            }
+        }
+        float[] local = net.realisticdismemberment.combat.direction.AimFrame.toLocal(target, point);
+        return new Aim(target.getId(), part, local[0], local[1], local[2]);
+    }
+
+    /** Called every client tick: releases or cancels the wind-up. */
+    public static void tick(Minecraft mc) {
+        LocalPlayer player = mc.player;
+        long now = Util.getMillis();
+        ANIMS.entrySet().removeIf(e -> phase(e.getValue(), now) == Phase.IDLE && e.getValue().release >= 0);
+        if (player == null || local == null) {
+            return;
+        }
+        if (localPhase() == Phase.IDLE) {
+            local = null;
+            return;
+        }
+        if (localPhase() != Phase.WINDUP) {
+            return;
+        }
+        if (!player.isAlive() || mc.screen != null || !ItemStack.isSameItem(startItem, player.getMainHandItem()) || !CombatAdapters.owner(player).directional()) {
+            cancel(player, "interrupted");
+            return;
+        }
+        long held = now - local.windupStart;
+        local.direction = pendingDirection(local.profile);
+        if (!mc.options.keyAttack.isDown() || held >= windupMax(local.profile)) {
+            release(player, now);
+        }
+    }
+
+    private static void release(LocalPlayer player, long now) {
+        Anim anim = local;
+        anim.direction = pendingDirection(anim.profile);
+        anim.release = now;
+        anim.activeMs = activeMs(anim.profile);
+        anim.recoveryMs = recoveryMs(anim.profile);
+        Aim a = aim;
+        Vec3 centre = player.getViewVector(1.0F);
+        if (a != null && player.level().getEntity(a.targetId()) instanceof LivingEntity target && target.isAlive()) {
+            Vec3 point = net.realisticdismemberment.combat.direction.AimFrame.toWorld(target, a.right(), a.up(), a.forward());
+            Vec3 toAim = point.subtract(player.getEyePosition()).normalize();
+            double angle = Math.toDegrees(Math.acos(Mth.clamp(toAim.dot(centre), -1.0, 1.0)));
+            if (angle <= ClientConfig.TARGET_LOCK_ANGLE.get()) {
+                centre = toAim;
+            } else {
+                a = null; // the view moved too far away from the locked point: release without a lock
+            }
+        } else {
+            a = null;
+        }
+        float[] rotation = net.realisticdismemberment.combat.direction.AimFrame.rotation(centre);
+        anim.yaw = rotation[0];
+        anim.pitch = rotation[1];
+        int windupMs = (int) (now - anim.windupStart);
+        PacketDistributor.sendToServer(new AttackReleasePayload(anim.attackId, anim.direction.ordinal(), windupMs,
+                a == null ? -1 : a.targetId(), a == null ? 0 : a.right(), a == null ? 0 : a.up(), a == null ? 0 : a.forward()));
+        if (!ClientConfig.LOCAL_ANIMATION_PREDICTION.get()) {
+            anim.predicted = false;
+        }
+    }
+
+    public static void cancel(LocalPlayer player, String reason) {
+        if (local != null) {
+            ANIMS.remove(player.getId());
+            local = null;
+            aim = null;
+        }
+    }
+
+    /** True while the local player's attack is in a non-idle phase. */
+    public static boolean busy() {
+        return local != null && localPhase() != Phase.IDLE;
+    }
+
+    public static boolean windingUp() {
+        return local != null && localPhase() == Phase.WINDUP;
+    }
+
+    @Nullable
+    public static Anim local() {
+        return local;
+    }
+
+    public static float charge() {
+        if (local == null) {
+            return 0.0F;
+        }
+        long held = (local.release >= 0 ? local.release : Util.getMillis()) - local.windupStart;
+        return Mth.clamp((held - windupMin(local.profile)) / (float) (windupMax(local.profile) - windupMin(local.profile)), 0.0F, 1.0F);
+    }
+
+    // ------------------------------------------------------------------ server messages
+
+    public static void onSwing(SwingPayload payload) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || !(mc.level.getEntity(payload.entityId()) instanceof Player player)) {
+            return;
+        }
+        if (mc.player != null && player == mc.player && local != null && local.attackId == payload.attackId() && ClientConfig.LOCAL_ANIMATION_PREDICTION.get()) {
+            return; // already animated locally
+        }
+        long now = Util.getMillis();
+        switch (payload.phase()) {
+            case SwingPayload.WINDUP -> {
+                WeaponCombatProfile profile = WeaponProfileRegistry.of(player.getMainHandItem());
+                if (profile == null) {
+                    return;
+                }
+                Anim anim = new Anim();
+                anim.attackId = payload.attackId();
+                anim.profile = profile;
+                anim.direction = AttackDirection.OVERHEAD;
+                anim.windupStart = now;
+                anim.yaw = payload.yaw();
+                anim.pitch = payload.pitch();
+                ANIMS.put(player.getId(), anim);
+            }
+            case SwingPayload.RELEASE -> {
+                Anim anim = ANIMS.get(player.getId());
+                WeaponCombatProfile profile = WeaponProfileRegistry.of(player.getMainHandItem());
+                if (anim == null || anim.attackId != payload.attackId()) {
+                    if (profile == null) {
+                        return;
+                    }
+                    anim = new Anim();
+                    anim.attackId = payload.attackId();
+                    anim.profile = profile;
+                    anim.windupStart = now;
+                    ANIMS.put(player.getId(), anim);
+                }
+                anim.direction = AttackDirection.byIndex(payload.direction());
+                anim.yaw = payload.yaw();
+                anim.pitch = payload.pitch();
+                anim.activeMs = payload.activeMs();
+                anim.recoveryMs = payload.recoveryMs();
+                anim.release = now;
+            }
+            default -> ANIMS.remove(player.getId());
+        }
+    }
+
+    public static void onResult(AttackResultPayload payload) {
+        lastResult = payload;
+        results++;
+        RealisticDismemberment.LOGGER.debug("Attack {} result: accepted={} creatures={} parts={} {}", payload.attackId(), payload.accepted(),
+                payload.creatures(), payload.parts(), payload.detail());
+    }
+
+    public static void onLogout() {
+        ANIMS.clear();
+        local = null;
+        aim = null;
+        nextAttackId = 1;
+        lastResult = null;
+    }
+}

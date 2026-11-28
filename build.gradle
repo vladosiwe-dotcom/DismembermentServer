@@ -78,6 +78,7 @@ neoForge {
         gameTestServer {
             type = 'gameTestServer'
             systemProperty 'realisticdismemberment.debugHits', 'true'
+            systemProperty 'realisticdismemberment.traceCombat', project.findProperty('traceCombat') ?: 'false'
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
         configureEach {

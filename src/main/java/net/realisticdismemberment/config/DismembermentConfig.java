@@ -41,6 +41,16 @@ public final class DismembermentConfig {
     public static final ModConfigSpec.DoubleValue ACCUMULATION_SEVER_BONUS;
     public static final ModConfigSpec.DoubleValue LOW_HEALTH_DECAPITATION_BONUS;
     public static final ModConfigSpec.IntValue DECAPITATION_SEPARATION_TICKS;
+    public static final ModConfigSpec.BooleanValue DIRECTIONAL_ENABLED;
+    public static final ModConfigSpec.IntValue ATTACK_WINDUP_TIME;
+    public static final ModConfigSpec.IntValue MAXIMUM_WINDUP_TIME;
+    public static final ModConfigSpec.IntValue ACTIVE_ATTACK_TIME;
+    public static final ModConfigSpec.IntValue ATTACK_RECOVERY_TIME;
+    public static final ModConfigSpec.DoubleValue QUICK_ATTACK_DAMAGE;
+    public static final ModConfigSpec.DoubleValue CHARGED_ATTACK_DAMAGE;
+    public static final ModConfigSpec.DoubleValue EXTRA_PART_DAMAGE_SHARE;
+    public static final ModConfigSpec.DoubleValue MAX_TARGET_LOCK_ANGLE;
+    public static final ModConfigSpec.IntValue LATENCY_TOLERANCE_MS;
     public static final ModConfigSpec.DoubleValue BOW_SEVER_MULTIPLIER;
     public static final ModConfigSpec.DoubleValue CROSSBOW_SEVER_MULTIPLIER;
     public static final ModConfigSpec.BooleanValue PENETRATE_UNSEVERED;
@@ -191,6 +201,27 @@ public final class DismembermentConfig {
         SUPPORT_WITCHES = b.define("witches", true);
         ENTITY_BLACKLIST = b.comment("Entity ids that are never handled, e.g. [\"minecraft:husk\"].")
                 .defineListAllowEmpty("blacklist", List.of(), () -> "minecraft:husk", o -> o instanceof String);
+        b.pop();
+
+        b.comment("Directional melee combat: the client chooses the swing direction with the mouse, the server swings the",
+                "blade along that path and damages only what the blade really crosses. Times are authoritative (server).").push("directionalCombat");
+        DIRECTIONAL_ENABLED = b.comment("Accept directional attacks from clients. When false every attack is a vanilla attack.").define("enabled", true);
+        ATTACK_WINDUP_TIME = b.comment("Shortest wind-up (ms) of a sword; quicker releases are quick attacks with no charge.")
+                .defineInRange("attackWindupTime", 150, 50, 2000);
+        MAXIMUM_WINDUP_TIME = b.comment("Wind-up (ms) at which a sword swing is fully charged; holding longer releases automatically.")
+                .defineInRange("maximumWindupTime", 700, 100, 5000);
+        ACTIVE_ATTACK_TIME = b.comment("Active phase (ms) of a sword swing: the only time the blade deals damage.")
+                .defineInRange("activeAttackTime", 180, 50, 1000);
+        ATTACK_RECOVERY_TIME = b.comment("Recovery (ms) of a sword swing before the next attack.").defineInRange("attackRecoveryTime", 350, 0, 3000);
+        QUICK_ATTACK_DAMAGE = b.comment("Damage multiplier of an uncharged swing (vanilla attack damage x this).")
+                .defineInRange("quickAttackDamage", 0.75, 0.0, 5.0);
+        CHARGED_ATTACK_DAMAGE = b.comment("Damage multiplier of a fully charged swing.").defineInRange("chargedAttackDamage", 1.15, 0.0, 5.0);
+        EXTRA_PART_DAMAGE_SHARE = b.comment("Share of the swing's damage a further body part takes when the same blade crosses several parts",
+                "of one creature (part damage only; the creature is damaged once per swing).").defineInRange("extraPartDamageShare", 0.5, 0.0, 1.0);
+        MAX_TARGET_LOCK_ANGLE = b.comment("Largest angle (degrees) between the view and a locked target point that still centres the swing on it.")
+                .defineInRange("maxTargetLockAngle", 30.0, 0.0, 90.0);
+        LATENCY_TOLERANCE_MS = b.comment("Allowance (ms) for network delay when the server checks wind-up times and attack rates.")
+                .defineInRange("latencyToleranceMs", 150, 0, 2000);
         b.pop();
 
         b.push("network");
