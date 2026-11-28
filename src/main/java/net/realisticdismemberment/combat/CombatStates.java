@@ -155,7 +155,7 @@ public final class CombatStates {
     }
 
     private static void startTimed(LivingEntity entity, CombatState state, int ticks) {
-        if (entity.level().isClientSide || ticks <= 0) {
+        if (entity.level().isClientSide || ticks <= 0 || !net.realisticdismemberment.core.ParticipationPolicy.participates(entity)) {
             return;
         }
         Timers timers = SERVER.computeIfAbsent(entity, e -> new Timers());
@@ -188,7 +188,7 @@ public final class CombatStates {
 
     /** Lets an integration record a state it started itself (e.g. Epic Fight's own knock-down animation). */
     public static void mirrorIntegrationState(LivingEntity entity, CombatState state, int ticks) {
-        if (entity.level().isClientSide || ticks <= 0) {
+        if (entity.level().isClientSide || ticks <= 0 || !net.realisticdismemberment.core.ParticipationPolicy.participates(entity)) {
             return;
         }
         Timers timers = SERVER.computeIfAbsent(entity, e -> new Timers());
@@ -212,7 +212,7 @@ public final class CombatStates {
 
     /** Re-applies attribute effects and pose, and syncs the flags when they changed. Server side. */
     public static void refresh(LivingEntity entity) {
-        if (entity.level().isClientSide) {
+        if (entity.level().isClientSide || !net.realisticdismemberment.core.ParticipationPolicy.participates(entity)) {
             return;
         }
         Set<CombatState> states = states(entity);

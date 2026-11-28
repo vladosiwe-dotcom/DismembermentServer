@@ -111,7 +111,8 @@ public final class MultiplayerCheck {
             }
             case 170 -> {
                 a.attack(b);
-                report("after A hits B", b, level);
+                log("player B after A's sword hit: health {} has body state {} (players are excluded: must be false)",
+                        b.getHealth(), b.hasData(net.realisticdismemberment.registry.ModRegistries.BODY_STATE.get()));
             }
             case 200 -> {
                 // two players strike the same arm of the same zombie in the same tick

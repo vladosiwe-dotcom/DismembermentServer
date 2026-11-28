@@ -79,7 +79,7 @@ public final class AdapterRegistry {
         if (entity.getType().is(BLACKLIST) || isConfigBlacklisted(entity.getType())) {
             return null;
         }
-        if (entity instanceof Player && !DismembermentConfig.PLAYER_LIMB_DAMAGE.get()) {
+        if (!net.realisticdismemberment.core.ParticipationPolicy.participates(entity)) {
             return null;
         }
         for (CreatureAdapter adapter : ADAPTERS) {

@@ -40,7 +40,8 @@ import org.jetbrains.annotations.Nullable;
  * Everything runs on the logical server; clients only receive results.
  */
 public final class DismembermentCore {
-    private record PendingHit(HitInfo hit, CreatureAdapter adapter, long gameTime, @Nullable Entity projectile) {}
+    /** One located hit waiting for its damage to be applied; bound to the exact damage source object. */
+    private record PendingHit(HitInfo hit, CreatureAdapter adapter, long gameTime, @Nullable Entity projectile, DamageSource source) {}
 
     private record PendingFatal(LivingEntity target, @Nullable Entity attacker) {}
 
@@ -85,7 +86,7 @@ public final class DismembermentCore {
         }
         Entity direct = event.getSource().getDirectEntity();
         Entity projectile = direct instanceof net.minecraft.world.entity.projectile.Projectile ? direct : null;
-        PENDING.put(target, new PendingHit(hit, adapter, target.level().getGameTime(), projectile));
+        PENDING.put(target, new PendingHit(hit, adapter, target.level().getGameTime(), projectile, event.getSource()));
     }
 
     @SubscribeEvent
@@ -95,7 +96,8 @@ public final class DismembermentCore {
             return;
         }
         PendingHit pending = PENDING.remove(target);
-        if (pending == null || pending.gameTime() != target.level().getGameTime()) {
+        // only the damage that was located: a rejected or cancelled hit must never be applied to another damage
+        if (pending == null || pending.gameTime() != target.level().getGameTime() || pending.source() != event.getSource()) {
             return;
         }
         DamageProcessor.apply(target, pending.adapter(), pending.hit(), event.getNewDamage(), pending.projectile());
@@ -267,6 +269,17 @@ public final class DismembermentCore {
     }
 
     private static void syncSelf(net.minecraft.world.entity.player.Player player) {
+        if (player instanceof ServerPlayer serverPlayer && !ParticipationPolicy.participates(serverPlayer)) {
+            // migration: body-part data saved by older versions (players took part by default) is removed, and
+            // anything it changed on the player is undone
+            if (serverPlayer.hasData(ModRegistries.BODY_STATE.get())) {
+                serverPlayer.removeData(ModRegistries.BODY_STATE.get());
+                net.realisticdismemberment.behavior.BehaviorController.clearPlayer(serverPlayer);
+                net.realisticdismemberment.RealisticDismemberment.LOGGER.info("Removed body-part data from player {} (players are excluded)",
+                        serverPlayer.getGameProfile().getName());
+            }
+            return;
+        }
         if (player instanceof ServerPlayer serverPlayer) {
             BodyState state = BodyStates.get(serverPlayer);
             ModNetwork.syncTo(serverPlayer, serverPlayer, state);

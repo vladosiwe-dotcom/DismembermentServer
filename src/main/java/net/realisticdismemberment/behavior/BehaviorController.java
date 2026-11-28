@@ -132,6 +132,17 @@ public final class BehaviorController {
         return entity instanceof Player ? factor : (float) Math.sqrt(Math.max(0.0F, factor));
     }
 
+    /** Undoes everything body-part state may have changed on a player (attributes, forced pose). */
+    public static void clearPlayer(Player player) {
+        clearModifiers(player);
+        AttributeInstance speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed != null) {
+            speed.removeModifier(net.realisticdismemberment.combat.CombatStates.STAGGER_MODIFIER);
+            speed.removeModifier(net.realisticdismemberment.combat.CombatStates.CRITICAL_MODIFIER);
+        }
+        player.setForcedPose(null);
+    }
+
     private static void clearModifiers(LivingEntity entity) {
         AttributeInstance speed = entity.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed != null) {

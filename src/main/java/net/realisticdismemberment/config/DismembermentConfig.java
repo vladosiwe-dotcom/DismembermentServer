@@ -13,6 +13,7 @@ public final class DismembermentConfig {
     // general
     public static final ModConfigSpec.BooleanValue ENABLED;
     public static final ModConfigSpec.BooleanValue SEVERING_ENABLED;
+    public static final ModConfigSpec.BooleanValue ALLOW_PLAYER_DISMEMBERMENT;
     public static final ModConfigSpec.BooleanValue PLAYER_LIMB_DAMAGE;
     public static final ModConfigSpec.BooleanValue PLAYER_SEVERING;
     public static final ModConfigSpec.BooleanValue FALLBACK_ZONES;
@@ -83,10 +84,16 @@ public final class DismembermentConfig {
         b.push("general");
         ENABLED = b.comment("Master switch. When false the mod does nothing.").define("enabled", true);
         SEVERING_ENABLED = b.comment("Allow body parts to be cut off. When false, parts can still be damaged and broken.").define("severing", true);
-        PLAYER_LIMB_DAMAGE = b.comment("Track body-part damage on players.").define("playerLimbDamage", true);
-        PLAYER_SEVERING = b.comment("Allow players to lose limbs (restored on respawn).").define("playerSevering", true);
         FALLBACK_ZONES = b.comment("Unsupported creatures still get head/torso/leg hit zones (damage multipliers and blood only, never severing).")
                 .define("fallbackZones", true);
+        b.pop();
+        b.comment("Players are excluded from the body-part system by default. Nothing below has any effect unless",
+                "allowPlayerDismemberment is set to true deliberately.").push("players");
+        ALLOW_PLAYER_DISMEMBERMENT = b.comment("Master switch for players. When false (default) players never get body-part state,",
+                        "never lose limbs or heads and their model is never changed, whatever the options below say.")
+                .define("allowPlayerDismemberment", false);
+        PLAYER_LIMB_DAMAGE = b.comment("With the master switch on: track body-part damage on players.").define("playerLimbDamage", false);
+        PLAYER_SEVERING = b.comment("With the master switch on: players can lose limbs (restored on respawn).").define("playerSevering", false);
         b.pop();
 
         b.push("damage");

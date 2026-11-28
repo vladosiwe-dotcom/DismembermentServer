@@ -52,7 +52,7 @@ public final class DismembermentApi {
      * @return false when the creature or part cannot be severed
      */
     public static boolean sever(LivingEntity entity, net.realisticdismemberment.bodypart.BodyPart part, @Nullable net.minecraft.world.entity.Entity cause) {
-        if (entity.level().isClientSide) {
+        if (entity.level().isClientSide || !net.realisticdismemberment.core.ParticipationPolicy.maySever(entity)) {
             return false;
         }
         CreatureAdapter adapter = AdapterRegistry.find(entity);

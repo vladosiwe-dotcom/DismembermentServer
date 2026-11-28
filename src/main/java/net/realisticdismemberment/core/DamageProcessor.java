@@ -58,7 +58,7 @@ public final class DamageProcessor {
      */
     public static InjuryOutcome apply(LivingEntity target, CreatureAdapter adapter, HitInfo hit, float dealt, @Nullable Entity projectile) {
         InjuryOutcome outcome = new InjuryOutcome();
-        if (!hit.type().isPhysical() || dealt <= 0.0F) {
+        if (!hit.type().isPhysical() || dealt <= 0.0F || !ParticipationPolicy.participates(target)) {
             return outcome;
         }
         if (net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.realisticdismemberment.api.BodyPartHitEvent(target, hit, dealt)).isCanceled()) {
@@ -76,8 +76,7 @@ public final class DamageProcessor {
         boolean killingBlow = target.isDeadOrDying();
 
         boolean mayDismember = adapter.supportsDismemberment();
-        boolean maySever = mayDismember && DismembermentConfig.SEVERING_ENABLED.get()
-                && (!(target instanceof Player) || DismembermentConfig.PLAYER_SEVERING.get());
+        boolean maySever = mayDismember && DismembermentConfig.SEVERING_ENABLED.get() && ParticipationPolicy.maySever(target);
         float healthMultiplier = DismembermentConfig.PART_HEALTH_MULTIPLIER.get().floatValue();
         float damageMultiplier = DismembermentConfig.PART_DAMAGE_MULTIPLIER.get().floatValue();
         float criticalMultiplier = DismembermentConfig.CRITICAL_THRESHOLD_MULTIPLIER.get().floatValue();
@@ -208,6 +207,9 @@ public final class DamageProcessor {
     /** Cuts off a part and everything attached to it, drops what it held and spawns the physical piece. */
     public static void sever(LivingEntity target, CreatureAdapter adapter, BodyState state, BodyPart part, HitInfo hit,
                              BodyFrame frame, InjuryOutcome outcome) {
+        if (!ParticipationPolicy.maySever(target)) {
+            return;
+        }
         // the piece contains every segment below the cut that was still attached
         Set<BodyPart> pieceSegments = EnumSet.noneOf(BodyPart.class);
         for (BodyPart p : part.withDescendants()) {

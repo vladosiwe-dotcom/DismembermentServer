@@ -9,8 +9,14 @@ import org.jetbrains.annotations.Nullable;
 public final class BodyStates {
     private BodyStates() {}
 
-    /** Gets (creating if needed) the state. Only call for entities that an adapter handles. */
+    /**
+     * Gets (creating if needed) the state. For creatures excluded by {@link ParticipationPolicy} (players by default)
+     * on the server, no state is ever attached: a detached, throw-away state is returned so callers stay safe.
+     */
     public static BodyState get(LivingEntity entity) {
+        if (!entity.level().isClientSide && !ParticipationPolicy.participates(entity)) {
+            return new BodyState();
+        }
         return entity.getData(ModRegistries.BODY_STATE.get());
     }
 
