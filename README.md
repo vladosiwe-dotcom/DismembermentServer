@@ -9,12 +9,17 @@ Epic Fight не изменяется и не является обязатель
 
 ## Скачать
 
-Готовый файл: [`release/realisticdismemberment-0.5.0.jar`](https://github.com/vladosiwe-dotcom/DismembermentServer/raw/claude/affectionate-faraday-oyb65q/release/realisticdismemberment-0.5.0.jar)
-(сервер и клиенты). Что нового — `CHANGELOG.md`, полный отчёт — `docs/REPORT_0.5.0.md`.
+Готовый файл: [`release/realisticdismemberment-0.5.1.jar`](https://github.com/vladosiwe-dotcom/DismembermentServer/raw/claude/affectionate-faraday-oyb65q/release/realisticdismemberment-0.5.1.jar)
+(сервер и клиенты). Что нового — `CHANGELOG.md`, полный отчёт — `docs/REPORT_0.5.1.md`.
 
-## Направленный бой (0.5.0)
+## С Epic Fight (0.5.1)
 
-С мечом, топором, булавой или трезубцем в руке (и в обычном режиме Epic Fight, если он установлен):
+Атаки — обычные атаки Epic Fight. Наведите прицел на часть тела (её название видно под прицелом): если удар Epic Fight
+действительно проходит через неё, ранена будет она; если нет — та часть, которую оружие реально задело.
+
+## Направленный бой без Epic Fight (0.5.0)
+
+Только когда Epic Fight не установлен. С мечом, топором, булавой или трезубцем в руке:
 
 1. Наведите прицел на часть тела — под прицелом видно её название (`left_leg`, `head`…).
 2. Зажмите ЛКМ — начинается замах. Камера в это время поворачивается медленнее (не блокируется).
