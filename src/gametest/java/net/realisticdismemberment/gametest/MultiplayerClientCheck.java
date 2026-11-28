@@ -29,6 +29,18 @@ public final class MultiplayerClientCheck {
     private static boolean joined;
     private static int ticks;
     private static int lastParts = -1;
+    private static int attackClicksLeft;
+    private static int nextClick;
+
+    /** The server asks this client to attack with Epic Fight's own controls (a real click on the attack key). */
+    @SubscribeEvent
+    public static void onChat(net.neoforged.neoforge.client.event.ClientChatReceivedEvent event) {
+        if (ENABLED && event.getMessage().getString().contains("RD_EF_ATTACK")) {
+            attackClicksLeft = 10;
+            nextClick = ticks + 20;
+            RealisticDismemberment.LOGGER.info("MP-CLIENT {} starts Epic Fight attacks", Minecraft.getInstance().getUser().getName());
+        }
+    }
 
     private MultiplayerClientCheck() {}
 
@@ -51,6 +63,11 @@ public final class MultiplayerClientCheck {
             RealisticDismemberment.LOGGER.info("MP-CLIENT {} joined", me);
         }
         ticks++;
+        if (attackClicksLeft > 0 && ticks >= nextClick) {
+            net.minecraft.client.KeyMapping.click(mc.options.keyAttack.getKey());
+            attackClicksLeft--;
+            nextClick = ticks + 12;
+        }
         int parts = 0;
         for (Entity entity : mc.level.entitiesForRendering()) {
             if (entity instanceof DetachedPartEntity) {

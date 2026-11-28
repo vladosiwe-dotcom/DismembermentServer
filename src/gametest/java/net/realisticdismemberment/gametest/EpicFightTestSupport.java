@@ -21,4 +21,13 @@ final class EpicFightTestSupport {
         LivingEntityPatch<?> patch = EpicFightCapabilities.getEntityPatch(entity, LivingEntityPatch.class);
         return patch.isStunned() || patch.getEntityState().hurt();
     }
+
+    /** Switches a server player to Epic Fight's battle mode (synchronised to the client by Epic Fight). */
+    static void battleMode(net.minecraft.server.level.ServerPlayer player) {
+        yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch patch =
+                EpicFightCapabilities.getEntityPatch(player, yesman.epicfight.world.capabilities.entitypatch.player.ServerPlayerPatch.class);
+        if (patch != null) {
+            patch.toEpicFightMode(true);
+        }
+    }
 }
