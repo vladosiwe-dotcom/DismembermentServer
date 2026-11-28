@@ -36,7 +36,20 @@ Each row is a real client run under Xvfb (software OpenGL) of the visual check `
 each shown 10 times with a different part cut off, from both sides, plus the mapping audit (every mapped part and
 cube exists in the live model). Screenshots were inspected by eye. "Static" means build + GameTests only.
 
-RESULTS_PLACEHOLDER
+| Configuration | Epic Fight | Mapping audit | Severed parts hidden / dropped | Errors |
+|---|---|---|---|---|
+| vanilla models | no | OK, all 8 creatures | yes, all 8 | none |
+| ETF only | no | OK | yes | none |
+| EMF + ETF, no model pack | no | OK | yes | none |
+| Fresh Animations + EMF + ETF | no | OK except vindicator (see limitations) | yes, all 8; vindicator's crossed arms stay | none |
+| Fresh Animations + EMF + ETF | yes | same | yes (Epic Fight meshes for the mobs it patches) | none |
+| vanilla models | yes | not run in `gallery` mode this time; `core` mode (stuck arrows, decapitation) only | yes | none |
+
+Before the EMF integration, Fresh Animations broke hiding completely: severed heads and limbs stayed drawn (the
+vanilla parts were emptied and their custom children were redrawn as attachments).
+
+Decapitation (head tilting off the neck, then separating) and stuck arrows were checked in `core` mode with vanilla
+models, with and without Epic Fight.
 
 ## Known limitations
 
