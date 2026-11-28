@@ -61,7 +61,7 @@ neoForge {
             server()
             gameDirectory = project.file('run-mp/server')
             programArgument '--nogui'
-            systemProperty 'realisticdismemberment.mpcheck', 'server'
+            systemProperty 'realisticdismemberment.mpcheck', project.findProperty('mpMode') ?: 'server'
         }
         mpClientA {
             client()
