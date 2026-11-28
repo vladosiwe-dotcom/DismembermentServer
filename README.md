@@ -7,6 +7,17 @@
 Epic Fight не изменяется и не является обязательной зависимостью: мод читает только его публичный API и подписывается на
 его события.
 
+## Скачать
+
+Готовый файл: [`release/realisticdismemberment-0.4.0.jar`](https://github.com/vladosiwe-dotcom/DismembermentServer/raw/claude/affectionate-faraday-oyb65q/release/realisticdismemberment-0.4.0.jar)
+(сервер и клиенты). Что нового — `CHANGELOG.md`, полный отчёт — `docs/REPORT_0.4.0.md`.
+
+**Игроки по умолчанию не расчленяются** (обычный урон). Включается явно в серверном конфиге:
+`allowPlayerDismemberment = true` плюс `playerLimbDamage` / `playerSevering`.
+
+Совместимость с Fresh Animations (через Entity Model Features + Entity Texture Features) проверена, см.
+`docs/COMPATIBILITY.md`.
+
 ## Сборка и проверка
 
 ```bash
