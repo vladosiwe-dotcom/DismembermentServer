@@ -29,10 +29,15 @@ public class DismembermentLayer<T extends LivingEntity, M extends EntityModel<T>
             LivingBodyRenderer.drawPlan(entity, this.getParentModel(), plan, this.getTextureLocation(entity), poseStack, buffers, light, overlay);
         }
         var state = net.realisticdismemberment.core.BodyStates.peek(entity);
-        if (state != null && state.totalStuck() > 0) {
+        if (state != null && !state.isPristine()) {
             var resolved = ClientModelMappings.resolve(this.getParentModel());
             if (resolved != null) {
-                StuckProjectileRenderer.render(entity, this.getParentModel(), state, resolved, plan, poseStack, buffers, light, overlay);
+                if (state.totalStuck() > 0) {
+                    StuckProjectileRenderer.render(entity, this.getParentModel(), state, resolved, plan, poseStack, buffers, light, overlay);
+                }
+                if (net.realisticdismemberment.config.ClientConfig.WOUND_OVERLAYS.get()) {
+                    WoundMarkRenderer.render(entity, this.getParentModel(), state, resolved, plan, poseStack, buffers, light, overlay);
+                }
             }
         }
     }

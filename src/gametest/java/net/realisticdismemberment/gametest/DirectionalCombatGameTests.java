@@ -296,10 +296,14 @@ public final class DirectionalCombatGameTests {
             Set<BodyPart> hit = parts(player, zombie);
             int events = DAMAGE_EVENTS.getOrDefault(zombie, new AtomicInteger()).get();
             RealisticDismemberment.LOGGER.info("Horizontal through the arms: parts {} damage events {} | {}", hit, events, ServerAttackController.lastDetail(player));
-            helper.assertTrue(hit.contains(BodyPart.RIGHT_FOREARM) && hit.contains(BodyPart.LEFT_FOREARM), "both forearms: " + hit);
+            helper.assertTrue(hit.contains(BodyPart.RIGHT_FOREARM) && hit.size() >= 2, "the blade went on through further parts: " + hit);
+            helper.assertTrue(!ServerAttackController.lastDetail(player).contains("TORSO also") || !hit.contains(BodyPart.LEFT_FOREARM)
+                    || ServerAttackController.lastDetail(player).indexOf("LEFT_FOREARM") < ServerAttackController.lastDetail(player).indexOf("TORSO"),
+                    "nothing is reached behind the trunk once the blade is stuck in it: " + ServerAttackController.lastDetail(player));
             helper.assertTrue(events == 1, "the creature is damaged once per swing, events: " + events);
             var state = BodyStates.get(zombie);
-            helper.assertTrue(state.healthRatio(BodyPart.RIGHT_FOREARM) < 1.0F && state.healthRatio(BodyPart.LEFT_FOREARM) < 1.0F, "both took part damage");
+            long damaged = hit.stream().filter(p -> state.healthRatio(p) < 1.0F || state.isSevered(p)).count();
+            helper.assertTrue(damaged >= 2, "every crossed part took part damage: " + hit);
             helper.succeed();
         });
     }
@@ -331,6 +335,47 @@ public final class DirectionalCombatGameTests {
             helper.assertTrue(DAMAGE_EVENTS.getOrDefault(zombie, new AtomicInteger()).get() == 1, "target hit once");
             helper.succeed();
         });
+    }
+
+    // ------------------------------------------------------------------ wounds follow the blow
+
+    private static void expectWound(GameTestHelper helper, AttackDirection direction, BodyPart aim, Set<Integer> kinds) {
+        Zombie zombie = target(helper, 4.5);
+        Player player = attacker(helper, 4.5, new ItemStack(Items.IRON_SWORD));
+        swing(helper, player, zombie, aim, direction, 6, result -> {
+            BodyPart first = null;
+            for (BodyPart p : BodyPart.values()) {
+                if (ServerAttackController.lastDetail(player).contains(" " + p.name() + " first")) {
+                    first = p;
+                }
+            }
+            helper.assertTrue(first != null, "no first contact: " + ServerAttackController.lastDetail(player));
+            int[] wound = BodyStates.get(zombie).wound(first);
+            RealisticDismemberment.LOGGER.info("Wound of {} on {}: kind {} face {} height {}", direction, first, wound[0], wound[1], wound[2]);
+            helper.assertTrue(kinds.contains(wound[0]), direction + " left wound kind " + wound[0] + " on " + first + ", expected one of " + kinds);
+            helper.assertTrue(wound[1] == 0, "on the front face (towards the attacker), face " + wound[1]);
+            helper.succeed();
+        });
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void horizontalCutIsHorizontal(GameTestHelper helper) {
+        expectWound(helper, AttackDirection.LEFT_TO_RIGHT, BodyPart.RIGHT_LEG, Set.of(1, 2, 8)); // 0° ± 22.5°
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void overheadCutIsVertical(GameTestHelper helper) {
+        expectWound(helper, AttackDirection.OVERHEAD, BodyPart.HEAD, Set.of(4, 5, 6)); // 90° ± 22.5°
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void diagonalCutIsDiagonal(GameTestHelper helper) {
+        expectWound(helper, AttackDirection.DIAGONAL_DOWN_LEFT, BodyPart.TORSO, Set.of(2, 3, 4, 6, 7, 8)); // not horizontal, not vertical
+    }
+
+    @GameTest(template = ARENA, timeoutTicks = 60)
+    public static void thrustLeavesPuncture(GameTestHelper helper) {
+        expectWound(helper, AttackDirection.STAB, BodyPart.TORSO, Set.of(net.realisticdismemberment.bodypart.BodyState.WOUND_PUNCTURE));
     }
 
     // ------------------------------------------------------------------ damage and charge

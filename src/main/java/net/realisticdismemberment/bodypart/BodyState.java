@@ -45,6 +45,13 @@ public final class BodyState {
                     boxed[i] = (int) s.stuck[i];
                 }
                 return List.of(boxed);
+            }),
+            Codec.INT.listOf().optionalFieldOf("wounds", List.of()).forGetter(s -> {
+                Integer[] boxed = new Integer[s.wound.length];
+                for (int i = 0; i < boxed.length; i++) {
+                    boxed[i] = s.wound[i];
+                }
+                return List.of(boxed);
             })
     ).apply(instance, BodyState::fromLists));
 
@@ -54,6 +61,12 @@ public final class BodyState {
     private final float[] accumulated = new float[BodyPart.count()];
     /** Projectiles stuck in each part (rendered where they actually hit). */
     private final byte[] stuck = new byte[BodyPart.count()];
+    /**
+     * Last visible wound of each part (0 = none): bits 0-3 kind (1..8 a cut at {@code (kind-1) * 22.5°} on the face,
+     * 9 a puncture), bits 4-5 the face it is on (0 front, 1 back, 2 right, 3 left of the creature), bits 8-15 the
+     * height along the part (0 top .. 255 bottom). See {@link #setWound}.
+     */
+    private final int[] wound = new int[BodyPart.count()];
     public static final int MAX_STUCK_PER_PART = 8;
     /** Id of the anatomy profile the state was built with (saved so reloads keep the same profile). */
     private String profile = "";
@@ -65,8 +78,11 @@ public final class BodyState {
     }
 
     private static BodyState fromLists(List<Float> health, List<Integer> condition, int revision, List<Float> accumulated, String profile,
-                                       List<Integer> stuck) {
+                                       List<Integer> stuck, List<Integer> wounds) {
         BodyState state = new BodyState();
+        for (int i = 0; i < Math.min(wounds.size(), state.wound.length); i++) {
+            state.wound[i] = wounds.get(i) & 0xFFFF;
+        }
         for (int i = 0; i < Math.min(stuck.size(), state.stuck.length); i++) {
             state.stuck[i] = (byte) Mth.clamp(stuck.get(i), 0, MAX_STUCK_PER_PART);
         }
@@ -90,6 +106,19 @@ public final class BodyState {
 
     public PartCondition condition(BodyPart part) {
         return PartCondition.byIndex(this.condition[part.ordinal()]);
+    }
+
+    public static final int WOUND_PUNCTURE = 9;
+
+    /** Wound of a part: {kind (0 none, 1..8 cut orientation, 9 puncture), face (0..3), height (0..255)}. */
+    public int[] wound(BodyPart part) {
+        int w = this.wound[part.ordinal()];
+        return new int[] {w & 0xF, (w >> 4) & 0x3, (w >> 8) & 0xFF};
+    }
+
+    public void setWound(BodyPart part, int kind, int face, int height) {
+        this.wound[part.ordinal()] = (Mth.clamp(kind, 0, 15)) | ((face & 0x3) << 4) | (Mth.clamp(height, 0, 255) << 8);
+        this.revision++;
     }
 
     public int stuck(BodyPart part) {
@@ -254,6 +283,7 @@ public final class BodyState {
         Arrays.fill(this.condition, 0);
         Arrays.fill(this.accumulated, 0.0F);
         Arrays.fill(this.stuck, (byte) 0);
+        Arrays.fill(this.wound, 0);
         this.revision++;
     }
 
@@ -270,24 +300,31 @@ public final class BodyState {
         this.revision++;
     }
 
-    // ---- compact network form: health (0..255), condition and stuck projectiles, one byte each per part ----
+    // ---- compact network form, 5 bytes per part: health (0..255), condition, stuck projectiles, wound (2 bytes) ----
+
+    public static final int BYTES_PER_PART = 5;
 
     public byte[] encode() {
-        byte[] data = new byte[BodyPart.count() * 3];
+        byte[] data = new byte[BodyPart.count() * BYTES_PER_PART];
         for (int i = 0; i < BodyPart.count(); i++) {
-            data[i * 3] = (byte) Math.round(this.health[i] * 255.0F);
-            data[i * 3 + 1] = (byte) this.condition[i];
-            data[i * 3 + 2] = this.stuck[i];
+            int o = i * BYTES_PER_PART;
+            data[o] = (byte) Math.round(this.health[i] * 255.0F);
+            data[o + 1] = (byte) this.condition[i];
+            data[o + 2] = this.stuck[i];
+            data[o + 3] = (byte) (this.wound[i] & 0xFF);
+            data[o + 4] = (byte) ((this.wound[i] >> 8) & 0xFF);
         }
         return data;
     }
 
     public void decode(byte[] data) {
-        int parts = Math.min(BodyPart.count(), data.length / 3);
+        int parts = Math.min(BodyPart.count(), data.length / BYTES_PER_PART);
         for (int i = 0; i < parts; i++) {
-            this.health[i] = (data[i * 3] & 0xFF) / 255.0F;
-            this.condition[i] = Mth.clamp(data[i * 3 + 1], 0, PartCondition.values().length - 1);
-            this.stuck[i] = (byte) Mth.clamp(data[i * 3 + 2], 0, MAX_STUCK_PER_PART);
+            int o = i * BYTES_PER_PART;
+            this.health[i] = (data[o] & 0xFF) / 255.0F;
+            this.condition[i] = Mth.clamp(data[o + 1], 0, PartCondition.values().length - 1);
+            this.stuck[i] = (byte) Mth.clamp(data[o + 2], 0, MAX_STUCK_PER_PART);
+            this.wound[i] = (data[o + 3] & 0xFF) | ((data[o + 4] & 0xFF) << 8);
         }
         this.revision++;
     }

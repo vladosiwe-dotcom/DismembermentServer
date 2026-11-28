@@ -94,7 +94,9 @@ public final class VisualCheck {
         return steps;
     }
 
-    private static final List<Step> SCRIPT = GALLERY ? gallery() : CORE ? core() : List.of(
+    private static final boolean COMBAT = "combat".equals(System.getProperty("realisticdismemberment.visualcheck"));
+
+    private static final List<Step> SCRIPT = COMBAT ? List.of() : GALLERY ? gallery() : CORE ? core() : List.of(
             new Step(40, List.of(
                     "gamerule doDaylightCycle false", "gamerule doMobSpawning false", "gamerule doWeatherCycle false",
                     "time set noon", "weather rain", "kill @e[type=!player]", "tp @s 0.5 -60 0.5 0 12"), null),
@@ -229,7 +231,7 @@ public final class VisualCheck {
                 }
             }
         }
-        if (ticks == SCRIPT.get(SCRIPT.size() - 1).tick() + 10) {
+        if (!SCRIPT.isEmpty() && ticks == SCRIPT.get(SCRIPT.size() - 1).tick() + 10) {
             mc.stop();
         }
     }

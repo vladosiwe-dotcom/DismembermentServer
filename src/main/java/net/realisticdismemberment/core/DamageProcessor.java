@@ -114,6 +114,10 @@ public final class DamageProcessor {
             }
         }
 
+        if (mayDismember && !state.isMissing(hit.part())) {
+            WoundMarks.record(target, state, frame, hit);
+        }
+
         // Mordhau-style finishing blows: the blow that kills cuts the struck limb or head off, or shatters the head
         if (killingBlow && mayDismember && maySever && outcome.severed.isEmpty() && hit.shape() == HitShape.POINT
                 && DismembermentConfig.KILLING_BLOW_DISMEMBERMENT.get()) {

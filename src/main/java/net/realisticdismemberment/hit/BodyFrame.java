@@ -110,6 +110,16 @@ public final class BodyFrame {
                 && p[0] >= neck.minX() - 2.5F && p[0] <= neck.maxX() + 2.5F && p[2] >= neck.minZ() - 2.5F && p[2] <= neck.maxZ() + 2.5F;
     }
 
+    /** Where along a part (0 at its top, 1 at its bottom) a world point lies, from the zone's height. */
+    public float heightFraction(BodyPart part, Vec3 point) {
+        PartZone zone = this.zoneOf(part);
+        if (zone == null || zone.maxY() - zone.minY() < 1.0E-3F) {
+            return 0.5F;
+        }
+        float[] p = this.toModel(point);
+        return Mth.clamp((zone.maxY() - p[1]) / (zone.maxY() - zone.minY()), 0.0F, 1.0F);
+    }
+
     public float blocksPerPixel() {
         return this.blocksPerPixel;
     }

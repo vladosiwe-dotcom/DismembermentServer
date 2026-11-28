@@ -77,6 +77,8 @@ public final class ServerAttackController {
         final int activeTicks;
         final ItemStack weapon;
         final Set<Integer> struck = new HashSet<>();
+        /** Creatures in which the blade got stuck (torso, head, uncut neck): nothing behind is reached in them. */
+        final Set<Integer> stopped = new HashSet<>();
         final Map<Integer, EnumSet<BodyPart>> parts = new HashMap<>();
         final Map<Integer, Float> dealt = new HashMap<>();
         final List<String> log = new ArrayList<>();
@@ -315,6 +317,9 @@ public final class ServerAttackController {
         if (!target.isAlive()) {
             return;
         }
+        if (swing.stopped.contains(id)) {
+            return;
+        }
         HitInfo hit = contact.part() == null ? null : hitInfo(player, swing, contact);
         if (swing.struck.add(id)) {
             // first contact with this creature: the one real attack of this swing
@@ -328,6 +333,7 @@ public final class ServerAttackController {
             }
             swing.log.add(String.format("%s#%d %s first t=%.2f dealt=%.2f force=%.2f", target.getType().toShortString(), id,
                     contact.part(), contact.progress(), dealt, hit == null ? 0.0F : hit.force()));
+            stopIfLodged(swing, target, contact.part());
             return;
         }
         if (contact.part() == null) {
@@ -343,6 +349,23 @@ public final class ServerAttackController {
             // the same blade continued through another part: part damage only, the creature was damaged once already
             DamageProcessor.apply(target, adapter, hit, dealt * DismembermentConfig.EXTRA_PART_DAMAGE_SHARE.get().floatValue());
             swing.log.add(String.format("%s#%d %s also t=%.2f", target.getType().toShortString(), id, contact.part(), contact.progress()));
+            stopIfLodged(swing, target, contact.part());
+        }
+    }
+
+    /**
+     * A blade passes through limbs (and through a neck it has just cut), but the trunk and the skull stop it: what lies
+     * behind them in the same creature is not reached by this swing.
+     */
+    private static void stopIfLodged(Swing swing, LivingEntity target, @Nullable BodyPart part) {
+        if (part == null) {
+            swing.stopped.add(target.getId());
+            return;
+        }
+        boolean cutThrough = net.realisticdismemberment.core.BodyStates.get(target).isSevered(part);
+        if (part == BodyPart.TORSO || part == BodyPart.HEAD || (part == BodyPart.NECK && !cutThrough)) {
+            swing.stopped.add(target.getId());
+            swing.log.add("blade stopped in " + part);
         }
     }
 

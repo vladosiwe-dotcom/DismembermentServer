@@ -107,14 +107,14 @@ public final class WeaponAnimationController {
         PoseStack poseStack = event.getPoseStack();
         poseStack.pushPose();
         // the hand: lower right of the view, moving with the blade like the server's hand point
-        Vector3f hand = new Vector3f((float) SwingTrajectory.HAND_RIGHT * 1.6F, -(float) SwingTrajectory.HAND_DOWN * 1.4F, -0.55F)
-                .add(new Vector3f(blade).mul(0.25F * pose.blend()))
+        Vector3f hand = new Vector3f((float) SwingTrajectory.HAND_RIGHT * 2.2F, -(float) SwingTrajectory.HAND_DOWN * 1.9F, -0.75F)
+                .add(new Vector3f(blade).mul(0.2F * pose.blend()))
                 .add(0.0F, 0.0F, -pose.thrust() * pose.blend());
         poseStack.translate(hand.x, hand.y, hand.z);
         // the item sprite runs from the handle (lower left) to the tip (upper right): turn that diagonal onto the blade
         Vector3f spriteAxis = new Vector3f(1.0F, 1.0F, 0.0F).normalize();
         poseStack.mulPose(new Quaternionf().rotationTo(spriteAxis, blade));
-        poseStack.scale(1.1F, 1.1F, 1.1F);
+        poseStack.scale(0.62F, 0.62F, 0.62F);
         poseStack.translate(0.38F, 0.38F, 0.0F);
         mc.getItemRenderer().renderStatic(mc.player, stack, ItemDisplayContext.NONE, false, poseStack, event.getMultiBufferSource(),
                 mc.level, event.getPackedLight(), net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, mc.player.getId());
