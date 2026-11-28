@@ -23,7 +23,17 @@ import net.realisticdismemberment.detached.DetachedPartEntity;
  * at the cut, spinning and tumbling as simulated by {@link DetachedPartEntity}.
  */
 public class DetachedPartRenderer extends EntityRenderer<DetachedPartEntity> {
-    private record Piece(BodyPart bodyPart, ModelPart part, ModelPart.Cube cube, float from, float to, boolean children) {}
+    private record Piece(BodyPart bodyPart, ModelPart part, PartGeometry.Piece geometry, float from, float to, boolean children, boolean first) {
+        ModelPart.Cube cube() {
+            return geometry.cube();
+        }
+
+        /** Renders in the piece's own space: the geometry child's offset (model replacement mods) is applied. */
+        void push(PoseStack poseStack) {
+            poseStack.pushPose();
+            geometry.transform(poseStack);
+        }
+    }
 
     public DetachedPartRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -61,9 +71,10 @@ public class DetachedPartRenderer extends EntityRenderer<DetachedPartEntity> {
                 // and piece together have exactly the original length
                 float from = part == entity.rootPart() && part.isUpperLimb() && segment.from() <= 0.0F && !segment.withChildren()
                         ? LimbRenderPlan.STUMP : segment.from();
-                for (int i = 0; i < modelPart.cubes.size(); i++) {
+                List<PartGeometry.Piece> geometry = PartGeometry.of(modelPart);
+                for (int i = 0; i < geometry.size(); i++) {
                     if (segment.cube() < 0 || segment.cube() == i) {
-                        pieces.add(new Piece(part, modelPart, modelPart.cubes.get(i), from, segment.to(), segment.withChildren()));
+                        pieces.add(new Piece(part, modelPart, geometry.get(i), from, segment.to(), segment.withChildren(), i == 0));
                     }
                 }
             }
@@ -77,6 +88,11 @@ public class DetachedPartRenderer extends EntityRenderer<DetachedPartEntity> {
                 Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY};
         for (Piece piece : pieces) {
             float[] b = CubeSlicer.bounds(piece.cube(), piece.from(), piece.to());
+            ModelPart child = piece.geometry().child();
+            if (child != null) {
+                // geometry children are positioned by their pivot; their rotation is ignored for this rough centre
+                b = new float[] {b[0] + child.x, b[1] + child.y, b[2] + child.z, b[3] + child.x, b[4] + child.y, b[5] + child.z};
+            }
             for (int i = 0; i < 3; i++) {
                 box[i] = Math.min(box[i], b[i]);
                 box[i + 3] = Math.max(box[i + 3], b[i + 3]);
@@ -104,12 +120,27 @@ public class DetachedPartRenderer extends EntityRenderer<DetachedPartEntity> {
         int overlay = OverlayTexture.NO_OVERLAY;
         VertexConsumer skin = buffers.getBuffer(RenderType.entityCutoutNoCull(source.texture()));
         for (Piece piece : pieces) {
+            piece.push(poseStack);
             CubeSlicer.render(poseStack.last(), skin, piece.cube(), piece.from(), piece.to(), light, overlay, -1);
+            poseStack.popPose();
         }
         // children (hat, nose, ears) of whole parts, in their rest pose relative to the parent
         for (Piece piece : pieces) {
-            if (piece.children() && piece.cube() == piece.part().cubes.get(0)) {
+            if (piece.children() && piece.first()) {
                 for (ModelPart child : piece.part().children.values()) {
+                    if (PartGeometry.isGeometryChild(piece.part(), child)) {
+                        // its cubes are drawn above; its own children (eyes, nose) still belong to the piece
+                        poseStack.pushPose();
+                        child.translateAndRotate(poseStack);
+                        for (ModelPart grandchild : child.children.values()) {
+                            PartPose stored = grandchild.storePose();
+                            grandchild.resetPose();
+                            grandchild.render(poseStack, skin, light, overlay);
+                            grandchild.loadPose(stored);
+                        }
+                        poseStack.popPose();
+                        continue;
+                    }
                     PartPose stored = child.storePose();
                     child.resetPose();
                     child.render(poseStack, skin, light, overlay);
@@ -123,12 +154,15 @@ public class DetachedPartRenderer extends EntityRenderer<DetachedPartEntity> {
         for (Piece piece : pieces) {
             if (piece.children()) {
                 // a head: the wound is at the neck
-                if (piece.cube() == piece.part().cubes.get(0) && (root == BodyPart.NECK || root == BodyPart.HEAD)) {
+                if (piece.first() && (root == BodyPart.NECK || root == BodyPart.HEAD)) {
+                    piece.push(poseStack);
                     CubeSlicer.cap(poseStack.last(), flesh, piece.cube(), CubeSlicer.yRange(piece.cube())[1], false, light, overlay, -1, 0.55F);
+                    poseStack.popPose();
                 }
                 continue;
             }
             float[] range = CubeSlicer.yRange(piece.cube());
+            piece.push(poseStack);
             // the cut where the piece was separated from the body
             if (piece.bodyPart() == root) {
                 CubeSlicer.cap(poseStack.last(), flesh, piece.cube(), range[0] + (range[1] - range[0]) * piece.from(), true, light, overlay, -1, 1.0F);
@@ -137,6 +171,7 @@ public class DetachedPartRenderer extends EntityRenderer<DetachedPartEntity> {
             if (piece.to() < 1.0F - 1.0E-3F && !hasLowerSlice(pieces, piece)) {
                 CubeSlicer.cap(poseStack.last(), flesh, piece.cube(), range[0] + (range[1] - range[0]) * piece.to(), false, light, overlay, -1, 1.0F);
             }
+            poseStack.popPose();
         }
         poseStack.popPose();
         super.render(entity, entityYaw, partialTick, poseStack, buffers, light);

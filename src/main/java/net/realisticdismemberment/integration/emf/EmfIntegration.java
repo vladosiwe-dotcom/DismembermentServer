@@ -15,6 +15,8 @@ public final class EmfIntegration {
 
     public static void init() {
         LivingBodyRenderer.setExternalAnimator(EMFAnimationApi::isModelAnimatedByEMF);
+        // EMF moves a customised part's boxes into custom children of the (then empty) vanilla part
+        net.realisticdismemberment.client.render.PartGeometry.setCustomGeometry(EMFAnimationApi::isModelPartCustomToEMF);
         try {
             EMFAnimationApi.registerAnimationHook(new EMFAnimationApi.EMFAnimationHook() {
                 @Override
@@ -27,6 +29,7 @@ public final class EmfIntegration {
                     EMFAnimationApi.getApiVersion());
         } catch (Exception e) {
             LivingBodyRenderer.setExternalAnimator(null);
+            net.realisticdismemberment.client.render.PartGeometry.setCustomGeometry(part -> false);
             RealisticDismemberment.LOGGER.error("Could not register with Entity Model Features; customised models will not hide severed parts", e);
         }
     }

@@ -307,14 +307,20 @@ public final class LivingBodyRenderer {
             }
             poseStack.pushPose();
             applyTransform(poseStack, model, entry, plan);
-            for (int i = 0; i < entry.part.cubes.size(); i++) {
+            List<PartGeometry.Piece> geometry = PartGeometry.of(entry.part);
+            for (int i = 0; i < geometry.size(); i++) {
+                PartGeometry.Piece piece = geometry.get(i);
+                poseStack.pushPose();
+                piece.transform(poseStack);
                 for (float[] range : entry.visible.get(i)) {
-                    CubeSlicer.render(poseStack.last(), skin, entry.part.cubes.get(i), range[0], range[1], light, overlay, -1);
+                    CubeSlicer.render(poseStack.last(), skin, piece.cube(), range[0], range[1], light, overlay, -1);
                 }
+                poseStack.popPose();
             }
             // children of a hidden part that are not cut off themselves are still drawn in full
             for (Map.Entry<String, ModelPart> child : entry.part.children.entrySet()) {
-                if (!entry.childrenRemoved && !plan.entries.containsKey(child.getKey())) {
+                if (!entry.childrenRemoved && !plan.entries.containsKey(child.getKey())
+                        && !PartGeometry.isGeometryChild(entry.part, child.getValue())) {
                     child.getValue().render(poseStack, skin, light, overlay);
                 }
             }
@@ -329,20 +335,27 @@ public final class LivingBodyRenderer {
             }
             poseStack.pushPose();
             applyTransform(poseStack, model, entry, plan);
-            for (int i = 0; i < entry.part.cubes.size(); i++) {
+            List<PartGeometry.Piece> geometry = PartGeometry.of(entry.part);
+            for (int i = 0; i < geometry.size(); i++) {
+                PartGeometry.Piece piece = geometry.get(i);
+                poseStack.pushPose();
+                piece.transform(poseStack);
                 for (float[] range : entry.visible.get(i)) {
-                    CubeSlicer.caps(poseStack.last(), flesh, entry.part.cubes.get(i), range[0], range[1], light, overlay, FLESH_COLOR);
+                    CubeSlicer.caps(poseStack.last(), flesh, piece.cube(), range[0], range[1], light, overlay, FLESH_COLOR);
                 }
+                poseStack.popPose();
             }
             poseStack.popPose();
         }
         if (plan.neckWound) {
             List<ModelPart> chain = plan.model.chain("head");
-            if (chain != null && !chain.get(chain.size() - 1).cubes.isEmpty()) {
+            List<PartGeometry.Piece> headGeometry = chain == null ? List.of() : PartGeometry.of(chain.get(chain.size() - 1));
+            if (!headGeometry.isEmpty()) {
                 poseStack.pushPose();
                 applyAge(poseStack, model, true);
                 chain.forEach(p -> p.translateAndRotate(poseStack));
-                ModelPart.Cube head = chain.get(chain.size() - 1).cubes.get(0);
+                headGeometry.get(0).transform(poseStack);
+                ModelPart.Cube head = headGeometry.get(0).cube();
                 CubeSlicer.cap(poseStack.last(), flesh, head, CubeSlicer.yRange(head)[1], true, light, overlay, FLESH_COLOR, 0.55F);
                 poseStack.popPose();
             }
@@ -365,13 +378,17 @@ public final class LivingBodyRenderer {
                 poseStack.pushPose();
                 applyAge(poseStack, model, o.head());
                 chain.forEach(p -> p.translateAndRotate(poseStack));
-                for (int i = 0; i < part.cubes.size(); i++) {
+                List<PartGeometry.Piece> geometry = PartGeometry.of(part);
+                for (int i = 0; i < geometry.size(); i++) {
                     if (o.cube() >= 0 && o.cube() != i) {
                         continue;
                     }
+                    poseStack.pushPose();
+                    geometry.get(i).transform(poseStack);
                     for (float[] range : plan.visibleWithin(o.partName(), i, o.from(), o.to())) {
-                        CubeSlicer.render(poseStack.last(), wounds, part.cubes.get(i), range[0], range[1], light, overlay, color);
+                        CubeSlicer.render(poseStack.last(), wounds, geometry.get(i).cube(), range[0], range[1], light, overlay, color);
                     }
+                    poseStack.popPose();
                 }
                 poseStack.popPose();
             }

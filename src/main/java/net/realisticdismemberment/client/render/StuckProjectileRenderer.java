@@ -48,16 +48,19 @@ public final class StuckProjectileRenderer {
             }
             List<ModelPart> chain = resolved.chain(segment.partName());
             ModelPart modelPart = chain.get(chain.size() - 1);
-            if (modelPart.cubes.isEmpty() || (plan != null && plan.entries.containsKey(segment.partName()) && !plan.entries.get(segment.partName()).originallyVisible)) {
+            List<PartGeometry.Piece> geometry = PartGeometry.of(modelPart);
+            if (geometry.isEmpty() || (plan != null && plan.entries.containsKey(segment.partName()) && !plan.entries.get(segment.partName()).originallyVisible)) {
                 continue;
             }
             if (consumer == null) {
                 consumer = buffers.getBuffer(RenderType.entityCutoutNoCull(ARROW));
             }
-            ModelPart.Cube cube = modelPart.cubes.get(Math.max(0, segment.cube()) % modelPart.cubes.size());
+            PartGeometry.Piece piece = geometry.get(Math.max(0, segment.cube()) % geometry.size());
+            ModelPart.Cube cube = piece.cube();
             poseStack.pushPose();
             LivingBodyRenderer.applyAge(poseStack, model, part == BodyPart.HEAD);
             chain.forEach(p -> p.translateAndRotate(poseStack));
+            piece.transform(poseStack);
             for (int k = 0; k < count; k++) {
                 RandomSource random = RandomSource.create(entity.getId() * 9973L + part.ordinal() * 131L + k);
                 drawArrow(poseStack.last(), consumer, cube, segment.from(), segment.to(), random, light, overlay);
