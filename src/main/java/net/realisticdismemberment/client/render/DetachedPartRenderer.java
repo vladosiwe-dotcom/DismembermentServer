@@ -138,7 +138,7 @@ public class DetachedPartRenderer extends EntityRenderer<DetachedPartEntity> {
             }
         }
 
-        VertexConsumer flesh = buffers.getBuffer(RenderType.entityCutoutNoCull(LivingBodyRenderer.FLESH));
+        VertexConsumer flesh = buffers.getBuffer(RenderType.entityCutoutNoCull(TissueTextures.cap(entity.bloodType())));
         BodyPart root = entity.rootPart();
         for (Piece piece : pieces) {
             if (piece.children()) {

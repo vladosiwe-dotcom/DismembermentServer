@@ -265,7 +265,7 @@ public final class EpicFightRenderHooks {
             return;
         }
         Pose pose = event.getEntityPatch().getAnimator().getPose(event.getPartialTicks());
-        VertexConsumer flesh = event.getBuffer().getBuffer(RenderType.entityCutoutNoCull(LivingBodyRenderer.FLESH));
+        VertexConsumer flesh = event.getBuffer().getBuffer(RenderType.entityCutoutNoCull(net.realisticdismemberment.client.render.TissueTextures.cap(net.realisticdismemberment.client.render.TissueTextures.of((LivingEntity) event.getEntityPatch().getOriginal()))));
         int light = event.getPackedLight();
         stump(event, armature, pose, flesh, light, state.isMissing(BodyPart.HEAD)
                 && net.realisticdismemberment.client.fx.DecapitationAnimations.progress(
@@ -350,7 +350,7 @@ public final class EpicFightRenderHooks {
         }
         PoseStack poseStack = event.getPoseStack();
         Armature armature = event.getEntityPatch().getArmature();
-        mesh.draw(poseStack, event.getBuffer(), RenderType.entityTranslucent(LivingBodyRenderer.WOUNDS), event.getPackedLight(),
+        mesh.draw(poseStack, event.getBuffer(), RenderType.entityTranslucent(net.realisticdismemberment.client.render.TissueTextures.wounds(net.realisticdismemberment.client.render.TissueTextures.of((LivingEntity) event.getEntityPatch().getOriginal()))), event.getPackedLight(),
                 1.0F, 1.0F, 1.0F, alpha, OverlayTexture.NO_OVERLAY, armature, armature.getPoseMatrices());
         saved.forEach(MeshPart::setHidden);
     }

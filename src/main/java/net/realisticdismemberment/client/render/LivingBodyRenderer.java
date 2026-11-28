@@ -331,7 +331,7 @@ public final class LivingBodyRenderer {
         }
 
         // pass 2: flesh at every cut
-        VertexConsumer flesh = buffers.getBuffer(RenderType.entityCutoutNoCull(FLESH));
+        VertexConsumer flesh = buffers.getBuffer(RenderType.entityCutoutNoCull(TissueTextures.cap(TissueTextures.of(entity))));
         for (LimbRenderPlan.Entry entry : plan.entries.values()) {
             if (!entry.originallyVisible) {
                 continue;
@@ -369,7 +369,7 @@ public final class LivingBodyRenderer {
 
         // pass 3: wounds on damaged parts
         if (!plan.overlays.isEmpty()) {
-            VertexConsumer wounds = buffers.getBuffer(RenderType.entityTranslucent(WOUNDS));
+            VertexConsumer wounds = buffers.getBuffer(RenderType.entityTranslucent(TissueTextures.wounds(TissueTextures.of(entity))));
             for (LimbRenderPlan.Overlay o : plan.overlays) {
                 List<ModelPart> chain = plan.model.chain(o.partName());
                 if (chain == null) {
