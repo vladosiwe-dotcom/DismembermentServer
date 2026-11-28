@@ -45,7 +45,27 @@ public final class WeaponCollisionSystem {
      */
     public static List<Contact> sweep(SwingTrajectory swing, float t0, float t1, int substeps, List<LivingEntity> candidates, double seconds) {
         List<Contact> contacts = new ArrayList<>();
+        // broad phase: the box around every position of the blade in this interval; creatures outside are skipped
+        // before any anatomy is built
+        Vec3[][] points = new Vec3[substeps + 1][BLADE_POINTS.length + 1];
+        double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, minZ = Double.MAX_VALUE;
+        double maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE, maxZ = -Double.MAX_VALUE;
+        for (int k = 0; k <= substeps; k++) {
+            float t = t0 + (t1 - t0) * k / substeps;
+            points[k][0] = swing.point(t, 0.0F);
+            for (int j = 0; j < BLADE_POINTS.length; j++) {
+                points[k][j + 1] = swing.point(t, BLADE_POINTS[j]);
+            }
+            for (Vec3 p : points[k]) {
+                minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); minZ = Math.min(minZ, p.z);
+                maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); maxZ = Math.max(maxZ, p.z);
+            }
+        }
+        AABB swept = new AABB(minX, minY, minZ, maxX, maxY, maxZ).inflate(0.3);
         for (LivingEntity target : candidates) {
+            if (!target.getBoundingBox().inflate(0.5).intersects(swept)) {
+                continue;
+            }
             CreatureAdapter adapter = AdapterRegistry.find(target);
             BodyState state = adapter == null ? null : BodyStates.peek(target);
             Set<BodyPart> missing = state == null ? Set.of() : state.severedParts();
@@ -57,9 +77,9 @@ public final class WeaponCollisionSystem {
                 float ta = t0 + (t1 - t0) * k / substeps;
                 float tb = t0 + (t1 - t0) * (k + 1) / substeps;
                 double dt = seconds / substeps;
-                for (float along : BLADE_POINTS) {
-                    Vec3 from = swing.point(ta, along);
-                    Vec3 to = swing.point(tb, along);
+                for (int j = 0; j < BLADE_POINTS.length; j++) {
+                    Vec3 from = points[k][j + 1];
+                    Vec3 to = points[k + 1][j + 1];
                     Vec3 velocity = to.subtract(from).scale(1.0 / Math.max(1.0E-4, dt));
                     if (frame != null) {
                         BodyFrame.SegmentHit hit = frame.segment(from, to, missing);
@@ -76,8 +96,8 @@ public final class WeaponCollisionSystem {
                     }
                 }
                 // the blade itself at the end of the step: catches limbs between two tracked points
-                Vec3 base = swing.point(tb, 0.0F);
-                Vec3 tip = swing.point(tb, 1.0F);
+                Vec3 base = points[k + 1][0];
+                Vec3 tip = points[k + 1][BLADE_POINTS.length];
                 if (frame != null) {
                     BodyFrame.SegmentHit hit = frame.segment(base, tip, missing);
                     if (hit != null) {

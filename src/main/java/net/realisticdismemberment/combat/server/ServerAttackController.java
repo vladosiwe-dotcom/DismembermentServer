@@ -62,6 +62,7 @@ public final class ServerAttackController {
         @Nullable Swing swing;
         long readyTick;
         int rejected;
+        String lastRefusal = "";
     }
 
     /** A released swing being simulated. */
@@ -254,6 +255,7 @@ public final class ServerAttackController {
 
     private static void reject(Player player, int attackId, String reason) {
         combat(player).rejected++;
+        combat(player).lastRefusal = reason;
         if (DismembermentConfig.DEBUG_LOGGING.get()) {
             RealisticDismemberment.LOGGER.info("[combat] {} attack {} refused: {}", player.getGameProfile().getName(), attackId, reason);
         }
@@ -306,9 +308,16 @@ public final class ServerAttackController {
             return;
         }
         double seconds = activeMs(swing.profile) / 1000.0 / swing.activeTicks;
-        for (WeaponCollisionSystem.Contact contact : WeaponCollisionSystem.sweep(trajectory, t0, t1, SUBSTEPS_PER_TICK, candidates, seconds)) {
+        long sweepStart = System.nanoTime();
+        List<WeaponCollisionSystem.Contact> contacts = WeaponCollisionSystem.sweep(trajectory, t0, t1, SUBSTEPS_PER_TICK, candidates, seconds);
+        long applyStart = System.nanoTime();
+        for (WeaponCollisionSystem.Contact contact : contacts) {
             apply(player, swing, contact);
         }
+        STATS[0] += applyStart - sweepStart;
+        STATS[1] += System.nanoTime() - applyStart;
+        STATS[2] += candidates.size();
+        STATS[3]++;
     }
 
     private static void apply(Player player, Swing swing, WeaponCollisionSystem.Contact contact) {
@@ -404,6 +413,15 @@ public final class ServerAttackController {
         return c != null && c.swing != null;
     }
 
+    /** Reason of the player's last refused attack packet, or "". */
+    public static String lastRefusal(Player player) {
+        PlayerCombat c = PLAYERS.get(player);
+        return c == null ? "" : c.lastRefusal;
+    }
+
+    /** Profiling counters: nanoseconds in blade sweeps, nanoseconds applying hits, candidates tested, swing ticks. */
+    public static final long[] STATS = new long[4];
+
     public static int rejectedCount(Player player) {
         PlayerCombat c = PLAYERS.get(player);
         return c == null ? 0 : c.rejected;
@@ -415,7 +433,8 @@ public final class ServerAttackController {
     }
 
     private static void send(Player p, AttackResultPayload payload) {
-        if (p instanceof ServerPlayer player && player.connection != null && player.connection.hasChannel(payload)) {
+        if (p instanceof ServerPlayer player && !(player instanceof net.neoforged.neoforge.common.util.FakePlayer)
+                && player.connection != null && player.connection.hasChannel(payload)) {
             PacketDistributor.sendToPlayer(player, payload);
         }
     }
@@ -424,7 +443,8 @@ public final class ServerAttackController {
     private static void broadcast(Player player, SwingPayload payload) {
         if (player.level() instanceof ServerLevel level) {
             for (ServerPlayer other : level.players()) {
-                if (other != player && other.distanceToSqr(player) <= 64 * 64 && other.connection != null && other.connection.hasChannel(payload)) {
+                if (other != player && !(other instanceof net.neoforged.neoforge.common.util.FakePlayer) && other.distanceToSqr(player) <= 64 * 64
+                        && other.connection != null && other.connection.hasChannel(payload)) {
                     PacketDistributor.sendToPlayer(other, payload);
                 }
             }

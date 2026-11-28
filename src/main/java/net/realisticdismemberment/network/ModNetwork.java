@@ -107,7 +107,7 @@ public final class ModNetwork {
 
     /** Only players whose client negotiated this mod's channel receive packets (fake players and bots never do). */
     private static void sendSafe(ServerPlayer player, net.minecraft.network.protocol.common.custom.CustomPacketPayload payload) {
-        if (player.connection != null && player.connection.hasChannel(payload)) {
+        if (!(player instanceof net.neoforged.neoforge.common.util.FakePlayer) && player.connection != null && player.connection.hasChannel(payload)) {
             PacketDistributor.sendToPlayer(player, payload);
         }
     }
