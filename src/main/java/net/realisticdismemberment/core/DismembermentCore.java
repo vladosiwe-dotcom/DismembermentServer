@@ -271,6 +271,25 @@ public final class DismembermentCore {
         markDirty(living, false);
     }
 
+    /**
+     * Behaviour modifiers (speed, jump) are transient attribute modifiers and are not saved with the creature: when a
+     * creature with injuries is loaded (chunk load, server restart), they are derived again from its saved body state.
+     */
+    @SubscribeEvent
+    public static void onJoinLevel(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide() || !(event.getEntity() instanceof LivingEntity living)) {
+            return;
+        }
+        BodyState state = BodyStates.peek(living);
+        if (state == null || state.isPristine()) {
+            return;
+        }
+        net.realisticdismemberment.adapter.CreatureAdapter adapter = net.realisticdismemberment.adapter.AdapterRegistry.find(living);
+        if (adapter != null) {
+            net.realisticdismemberment.behavior.BehaviorController.refresh(living, adapter, state);
+        }
+    }
+
     @SubscribeEvent
     public static void onStartTracking(PlayerEvent.StartTracking event) {
         if (event.getTarget() instanceof LivingEntity living && event.getEntity() instanceof ServerPlayer player) {
