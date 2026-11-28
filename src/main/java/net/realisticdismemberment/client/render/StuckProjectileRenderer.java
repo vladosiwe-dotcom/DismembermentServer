@@ -48,7 +48,7 @@ public final class StuckProjectileRenderer {
             }
             List<ModelPart> chain = resolved.chain(segment.partName());
             ModelPart modelPart = chain.get(chain.size() - 1);
-            List<PartGeometry.Piece> geometry = PartGeometry.of(modelPart);
+            List<PartGeometry.Piece> geometry = resolved.geometry(segment.partName()).stream().filter(java.util.Objects::nonNull).toList();
             if (geometry.isEmpty() || (plan != null && plan.entries.containsKey(segment.partName()) && !plan.entries.get(segment.partName()).originallyVisible)) {
                 continue;
             }

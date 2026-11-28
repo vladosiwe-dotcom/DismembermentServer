@@ -71,9 +71,9 @@ public class DetachedPartRenderer extends EntityRenderer<DetachedPartEntity> {
                 // and piece together have exactly the original length
                 float from = part == entity.rootPart() && part.isUpperLimb() && segment.from() <= 0.0F && !segment.withChildren()
                         ? LimbRenderPlan.STUMP : segment.from();
-                List<PartGeometry.Piece> geometry = PartGeometry.of(modelPart);
+                List<PartGeometry.Piece> geometry = resolved.geometry(segment.partName());
                 for (int i = 0; i < geometry.size(); i++) {
-                    if (segment.cube() < 0 || segment.cube() == i) {
+                    if (geometry.get(i) != null && (segment.cube() < 0 || segment.cube() == i)) {
                         pieces.add(new Piece(part, modelPart, geometry.get(i), from, segment.to(), segment.withChildren(), i == 0));
                     }
                 }
@@ -88,10 +88,9 @@ public class DetachedPartRenderer extends EntityRenderer<DetachedPartEntity> {
                 Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY};
         for (Piece piece : pieces) {
             float[] b = CubeSlicer.bounds(piece.cube(), piece.from(), piece.to());
-            ModelPart child = piece.geometry().child();
-            if (child != null) {
-                // geometry children are positioned by their pivot; their rotation is ignored for this rough centre
-                b = new float[] {b[0] + child.x, b[1] + child.y, b[2] + child.z, b[3] + child.x, b[4] + child.y, b[5] + child.z};
+            for (ModelPart step : piece.geometry().path()) {
+                // geometry children are positioned by their pivots; rotations are ignored for this rough centre
+                b = new float[] {b[0] + step.x, b[1] + step.y, b[2] + step.z, b[3] + step.x, b[4] + step.y, b[5] + step.z};
             }
             for (int i = 0; i < 3; i++) {
                 box[i] = Math.min(box[i], b[i]);
@@ -129,17 +128,7 @@ public class DetachedPartRenderer extends EntityRenderer<DetachedPartEntity> {
             if (piece.children() && piece.first()) {
                 for (ModelPart child : piece.part().children.values()) {
                     if (PartGeometry.isGeometryChild(piece.part(), child)) {
-                        // its cubes are drawn above; its own children (eyes, nose) still belong to the piece
-                        poseStack.pushPose();
-                        child.translateAndRotate(poseStack);
-                        for (ModelPart grandchild : child.children.values()) {
-                            PartPose stored = grandchild.storePose();
-                            grandchild.resetPose();
-                            grandchild.render(poseStack, skin, light, overlay);
-                            grandchild.loadPose(stored);
-                        }
-                        poseStack.popPose();
-                        continue;
+                        continue; // drawn above as the part's own geometry
                     }
                     PartPose stored = child.storePose();
                     child.resetPose();

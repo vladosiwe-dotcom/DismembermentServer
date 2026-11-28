@@ -145,7 +145,8 @@ public final class VisualCheck {
                     boolean playerOnly = segment.partName().contains("sleeve") || segment.partName().contains("pants") || segment.partName().equals("jacket");
                     if (part == null && !playerOnly) {
                         missing.add(entry.getKey() + ":" + segment.partName());
-                    } else if (part != null && segment.cube() >= part.cubes.size()) {
+                    } else if (part != null && (segment.cube() >= resolved.geometry(segment.partName()).size()
+                            || segment.cube() >= 0 && resolved.geometry(segment.partName()).get(segment.cube()) == null)) {
                         missing.add(entry.getKey() + ":" + segment.partName() + "#" + segment.cube());
                     }
                     segments++;

@@ -12,6 +12,8 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.IllagerModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.VillagerModel;
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.model.geom.ModelPart;
 import org.jetbrains.annotations.Nullable;
 
@@ -21,23 +23,56 @@ import org.jetbrains.annotations.Nullable;
  * Other mods register mappings for their model classes through {@link #register}.
  */
 public final class ClientModelMappings {
-    private record Entry(Predicate<EntityModel<?>> matcher, ModelMapping mapping) {}
+    private record Entry(Predicate<EntityModel<?>> matcher, ModelMapping mapping, @Nullable ModelLayerLocation reference) {}
+
+    /** Vanilla parts baked straight from the game's own layer definitions, untouched by model replacement mods. */
+    private static final Map<ModelLayerLocation, ModelPart> REFERENCES = new java.util.concurrent.ConcurrentHashMap<>();
+    @Nullable
+    private static Map<ModelLayerLocation, net.minecraft.client.model.geom.builders.LayerDefinition> vanillaLayers;
+
+    @Nullable
+    private static synchronized ModelPart reference(@Nullable ModelLayerLocation layer) {
+        if (layer == null) {
+            return null;
+        }
+        ModelPart root = REFERENCES.get(layer);
+        if (root == null) {
+            if (vanillaLayers == null) {
+                vanillaLayers = net.minecraft.client.model.geom.LayerDefinitions.createRoots();
+            }
+            var definition = vanillaLayers.get(layer);
+            if (definition == null) {
+                return null;
+            }
+            root = definition.bakeRoot();
+            REFERENCES.put(layer, root);
+        }
+        return root;
+    }
 
     private static final List<Entry> ENTRIES = new CopyOnWriteArrayList<>();
     private static final Map<EntityModel<?>, ResolvedModel> CACHE = new WeakHashMap<>();
-    private static final ResolvedModel NONE = new ResolvedModel(null, Map.of());
+    private static final ResolvedModel NONE = new ResolvedModel(null, Map.of(), null);
 
     static {
         // most specific first
-        register(m -> m instanceof IllagerModel<?>, ModelMapping.ILLAGER);
-        register(m -> m instanceof VillagerModel<?>, ModelMapping.VILLAGER);
-        register(m -> m instanceof HumanoidModel<?>, ModelMapping.BIPED);
+        register(m -> m instanceof IllagerModel<?>, ModelMapping.ILLAGER, ModelLayers.PILLAGER);
+        register(m -> m instanceof VillagerModel<?>, ModelMapping.VILLAGER, ModelLayers.VILLAGER);
+        register(m -> m instanceof HumanoidModel<?>, ModelMapping.BIPED, null);
     }
 
     private ClientModelMappings() {}
 
     public static void register(Predicate<EntityModel<?>> matcher, ModelMapping mapping) {
-        ENTRIES.add(new Entry(matcher, mapping));
+        register(matcher, mapping, null);
+    }
+
+    /**
+     * @param reference vanilla layer whose part layout the mapping's cube indices refer to; used to keep those indices
+     *                  meaningful when a model replacement mod rebuilds the parts (may be null)
+     */
+    public static void register(Predicate<EntityModel<?>> matcher, ModelMapping mapping, @Nullable ModelLayerLocation reference) {
+        ENTRIES.add(new Entry(matcher, mapping, reference));
     }
 
     /** Resolved mapping for this model, or {@code null} if the model is not understood. */
@@ -65,7 +100,7 @@ public final class ClientModelMappings {
                         }
                     }
                 }
-                return chains.isEmpty() ? NONE : new ResolvedModel(entry.mapping(), chains);
+                return chains.isEmpty() ? NONE : new ResolvedModel(entry.mapping(), chains, entry.reference());
             }
         }
         return NONE;
@@ -117,7 +152,27 @@ public final class ClientModelMappings {
     }
 
     /** A model with its mapping resolved to concrete parts. */
-    public record ResolvedModel(@Nullable ModelMapping mapping, Map<String, List<ModelPart>> chains) {
+    public record ResolvedModel(@Nullable ModelMapping mapping, Map<String, List<ModelPart>> chains, @Nullable ModelLayerLocation reference) {
+        /**
+         * The cubes of a part, in the vanilla order the mapping's cube indices refer to. Entries may be null when a
+         * replaced model has no counterpart for a vanilla cube.
+         */
+        public List<PartGeometry.Piece> geometry(String name) {
+            ModelPart part = part(name);
+            if (part == null) {
+                return List.of();
+            }
+            if (!part.cubes.isEmpty()) {
+                return PartGeometry.of(part);
+            }
+            ModelPart root = ClientModelMappings.reference(this.reference);
+            List<ModelPart> path = new ArrayList<>();
+            if (root != null && find(root, name, path)) {
+                return PartGeometry.matched(part, path.get(path.size() - 1).cubes);
+            }
+            return PartGeometry.of(part);
+        }
+
         @Nullable
         public ModelPart part(String name) {
             List<ModelPart> chain = this.chains.get(name);

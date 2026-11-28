@@ -90,7 +90,7 @@ public final class LimbRenderPlan {
                 if (part == null) {
                     continue;
                 }
-                int cubes = PartGeometry.of(part).size();
+                int cubes = model.geometry(e.getKey()).size();
                 List<List<float[]>> visible = new ArrayList<>(cubes);
                 List<float[]> all = e.getValue().getOrDefault(-1, List.of());
                 for (int i = 0; i < cubes; i++) {

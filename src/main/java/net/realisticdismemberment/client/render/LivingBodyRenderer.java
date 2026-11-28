@@ -307,9 +307,12 @@ public final class LivingBodyRenderer {
             }
             poseStack.pushPose();
             applyTransform(poseStack, model, entry, plan);
-            List<PartGeometry.Piece> geometry = PartGeometry.of(entry.part);
+            List<PartGeometry.Piece> geometry = plan.model.geometry(entry.name);
             for (int i = 0; i < geometry.size(); i++) {
                 PartGeometry.Piece piece = geometry.get(i);
+                if (piece == null) {
+                    continue;
+                }
                 poseStack.pushPose();
                 piece.transform(poseStack);
                 for (float[] range : entry.visible.get(i)) {
@@ -335,9 +338,12 @@ public final class LivingBodyRenderer {
             }
             poseStack.pushPose();
             applyTransform(poseStack, model, entry, plan);
-            List<PartGeometry.Piece> geometry = PartGeometry.of(entry.part);
+            List<PartGeometry.Piece> geometry = plan.model.geometry(entry.name);
             for (int i = 0; i < geometry.size(); i++) {
                 PartGeometry.Piece piece = geometry.get(i);
+                if (piece == null) {
+                    continue;
+                }
                 poseStack.pushPose();
                 piece.transform(poseStack);
                 for (float[] range : entry.visible.get(i)) {
@@ -349,8 +355,8 @@ public final class LivingBodyRenderer {
         }
         if (plan.neckWound) {
             List<ModelPart> chain = plan.model.chain("head");
-            List<PartGeometry.Piece> headGeometry = chain == null ? List.of() : PartGeometry.of(chain.get(chain.size() - 1));
-            if (!headGeometry.isEmpty()) {
+            List<PartGeometry.Piece> headGeometry = chain == null ? List.of() : plan.model.geometry("head");
+            if (!headGeometry.isEmpty() && headGeometry.get(0) != null) {
                 poseStack.pushPose();
                 applyAge(poseStack, model, true);
                 chain.forEach(p -> p.translateAndRotate(poseStack));
@@ -378,9 +384,9 @@ public final class LivingBodyRenderer {
                 poseStack.pushPose();
                 applyAge(poseStack, model, o.head());
                 chain.forEach(p -> p.translateAndRotate(poseStack));
-                List<PartGeometry.Piece> geometry = PartGeometry.of(part);
+                List<PartGeometry.Piece> geometry = plan.model.geometry(o.partName());
                 for (int i = 0; i < geometry.size(); i++) {
-                    if (o.cube() >= 0 && o.cube() != i) {
+                    if (o.cube() >= 0 && o.cube() != i || geometry.get(i) == null) {
                         continue;
                     }
                     poseStack.pushPose();
