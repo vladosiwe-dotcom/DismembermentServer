@@ -15,7 +15,7 @@ import net.realisticdismemberment.config.DismembermentConfig;
  * All traffic is server to client. Clients never send damage or body state, so they cannot forge injuries.
  */
 public final class ModNetwork {
-    private static final String VERSION = "1";
+    private static final String VERSION = "2";
 
     private ModNetwork() {}
 
@@ -23,6 +23,30 @@ public final class ModNetwork {
         PayloadRegistrar registrar = event.registrar(VERSION);
         registrar.playToClient(BodyStateSyncPayload.TYPE, BodyStateSyncPayload.STREAM_CODEC, ModNetwork::handleBodyState);
         registrar.playToClient(HitEffectPayload.TYPE, HitEffectPayload.STREAM_CODEC, ModNetwork::handleHitEffect);
+        registrar.playToClient(CombatStatePayload.TYPE, CombatStatePayload.STREAM_CODEC, ModNetwork::handleCombatState);
+    }
+
+    private static void handleCombatState(CombatStatePayload payload, IPayloadContext context) {
+        if (FMLEnvironment.dist.isClient()) {
+            net.realisticdismemberment.client.ClientPacketHandler.onCombatState(payload);
+        }
+    }
+
+    /** Combat states go to everyone tracking the entity (and the entity itself when it is a player). */
+    public static void sendCombatState(LivingEntity entity, CombatStatePayload payload) {
+        if (!(entity.level() instanceof ServerLevel level)) {
+            return;
+        }
+        double range = Math.max(32, entity.getType().clientTrackingRange() * 16);
+        for (ServerPlayer player : level.players()) {
+            if (player == entity || (player.distanceToSqr(entity) <= range * range && entity.broadcastToPlayer(player))) {
+                sendSafe(player, payload);
+            }
+        }
+    }
+
+    public static void sendCombatStateTo(ServerPlayer player, CombatStatePayload payload) {
+        sendSafe(player, payload);
     }
 
     private static void handleBodyState(BodyStateSyncPayload payload, IPayloadContext context) {

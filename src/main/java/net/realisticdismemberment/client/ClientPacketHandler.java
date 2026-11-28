@@ -24,6 +24,13 @@ public final class ClientPacketHandler {
         }
     }
 
+    public static void onCombatState(net.realisticdismemberment.network.CombatStatePayload payload) {
+        if (Minecraft.getInstance().level != null
+                && Minecraft.getInstance().level.getEntity(payload.entityId()) instanceof LivingEntity living) {
+            net.realisticdismemberment.combat.CombatStates.applyClient(living, payload.flags(), payload.staggerTicks(), payload.knockdownTicks());
+        }
+    }
+
     public static void onHitEffect(HitEffectPayload payload) {
         BloodEffects.onHit(payload);
     }

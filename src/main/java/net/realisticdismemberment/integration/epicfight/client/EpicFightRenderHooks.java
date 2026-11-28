@@ -19,6 +19,11 @@ import yesman.epicfight.api.client.event.types.render.PrepareModelEvent;
 import yesman.epicfight.api.client.model.MeshPart;
 import yesman.epicfight.api.client.model.SkinnedMesh;
 import yesman.epicfight.api.model.Armature;
+import yesman.epicfight.api.animation.Joint;
+import yesman.epicfight.api.animation.Pose;
+import yesman.epicfight.api.utils.math.OpenMatrix4f;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.world.phys.Vec3;
 import yesman.epicfight.client.mesh.HumanoidMesh;
 
 /**
@@ -49,19 +54,44 @@ public final class EpicFightRenderHooks {
         if (state == null || state.isPristine() || !ClientConfig.SPEC.isLoaded()) {
             return;
         }
-        if (ClientConfig.INJURY_ANIMATIONS.get() && !(entity instanceof net.minecraft.world.entity.player.Player)
-                && entity.getPose() == net.minecraft.world.entity.Pose.SWIMMING && !entity.isInWater() && entity.deathTime == 0) {
-            // Epic Fight animations know nothing about crawling: lay the whole mesh face down, head forward.
-            // The pose stack is Epic Fight's own (already in model space), so the change applies to this draw only.
-            event.getPoseStack().translate(0.0F, 0.15F, 1.25F * entity.getScale());
-            event.getPoseStack().mulPose(com.mojang.math.Axis.XP.rotationDegrees(-90.0F));
+        if (ClientConfig.INJURY_ANIMATIONS.get() && entity.deathTime == 0) {
+            applyPosture(event, entity, state);
         }
         if (ClientConfig.WOUND_OVERLAYS.get()) {
             drawWounds(event, humanoid, state);
         }
-        if (!ClientConfig.HIDE_SEVERED_PARTS.get()) {
+        if (ClientConfig.HIDE_SEVERED_PARTS.get()) {
+            hideAndCap(event, mesh, humanoid, entity, state);
+        }
+    }
+
+    /**
+     * Epic Fight animates stagger and knock-down itself (they are its own stun animations). It has no crawling or
+     * limping animation, so those postures are applied to its model space here.
+     */
+    private static void applyPosture(PrepareModelEvent event, LivingEntity entity, BodyState state) {
+        PoseStack poseStack = event.getPoseStack();
+        if (!(entity instanceof net.minecraft.world.entity.player.Player)
+                && net.realisticdismemberment.combat.CombatStates.has(entity, net.realisticdismemberment.combat.CombatState.CRAWLING)
+                && !entity.isInWater()) {
+            // Epic Fight animations know nothing about crawling: lay the whole mesh face down, head forward.
+            // The pose stack is Epic Fight's own (already in model space), so the change applies to this draw only.
+            poseStack.translate(0.0F, 0.15F, 1.25F * entity.getScale());
+            poseStack.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-90.0F));
             return;
         }
+        if (net.realisticdismemberment.behavior.LimbFunction.workingLegs(state) == 1) {
+            float partialTick = event.getPartialTicks();
+            float walk = entity.walkAnimation.position(partialTick);
+            float speed = Math.min(1.0F, entity.walkAnimation.speed(partialTick));
+            boolean leftMissing = state.isDisabled(BodyPart.LEFT_LEG);
+            float lean = (leftMissing ? 1.0F : -1.0F) * (4.0F + 6.0F * speed);
+            poseStack.translate(0.0F, -Math.abs(net.minecraft.util.Mth.sin(walk * 0.6662F)) * 0.12F * speed, 0.0F);
+            poseStack.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(lean));
+        }
+    }
+
+    private static void hideAndCap(PrepareModelEvent event, SkinnedMesh mesh, HumanoidMesh humanoid, LivingEntity entity, BodyState state) {
         // a mesh limb is a single skinned part: it disappears as soon as any segment of it is cut off
         List<MeshPart> hide = new ArrayList<>();
         if (state.isMissing(BodyPart.HEAD)) {
@@ -93,6 +123,67 @@ public final class EpicFightRenderHooks {
         }
         if (!hiddenNow.isEmpty()) {
             HIDDEN_BY_US.put(mesh, hiddenNow);
+            drawStumps(event, state);
+        }
+    }
+
+    /**
+     * A skinned mesh limb is one piece, so the hidden limb leaves the body closed but unmarked. A flesh stump is drawn
+     * at the joint where the limb was attached (shoulder, hip, neck), positioned from the current armature pose.
+     */
+    private static void drawStumps(PrepareModelEvent event, BodyState state) {
+        Armature armature = event.getEntityPatch().getArmature();
+        if (armature == null) {
+            return;
+        }
+        Pose pose = event.getEntityPatch().getAnimator().getPose(event.getPartialTicks());
+        VertexConsumer flesh = event.getBuffer().getBuffer(RenderType.entityCutoutNoCull(LivingBodyRenderer.FLESH));
+        int light = event.getPackedLight();
+        stump(event, armature, pose, flesh, light, state.isMissing(BodyPart.HEAD), "Head", 0.30F, 0.10F);
+        stump(event, armature, pose, flesh, light, state.isMissing(BodyPart.RIGHT_FOREARM), "Arm_R", 0.26F, 0.16F);
+        stump(event, armature, pose, flesh, light, state.isMissing(BodyPart.LEFT_FOREARM), "Arm_L", 0.26F, 0.16F);
+        stump(event, armature, pose, flesh, light, state.isMissing(BodyPart.RIGHT_LEG), "Thigh_R", 0.26F, 0.14F);
+        stump(event, armature, pose, flesh, light, state.isMissing(BodyPart.LEFT_LEG), "Thigh_L", 0.26F, 0.14F);
+    }
+
+    private static void stump(PrepareModelEvent event, Armature armature, Pose pose, VertexConsumer flesh, int light,
+                              boolean missing, String jointName, float width, float height) {
+        if (!missing) {
+            return;
+        }
+        Joint joint = armature.searchJointByName(jointName);
+        if (joint == null) {
+            return;
+        }
+        Vec3 origin = OpenMatrix4f.transform(armature.getBoundTransformFor(pose, joint), Vec3.ZERO);
+        PoseStack poseStack = event.getPoseStack();
+        poseStack.pushPose();
+        poseStack.translate(origin.x, origin.y - height * 0.5, origin.z);
+        box(poseStack.last(), flesh, width, height, light);
+        poseStack.popPose();
+    }
+
+    /** Axis-aligned flesh box centred on the current origin. */
+    private static void box(PoseStack.Pose pose, VertexConsumer consumer, float width, float height, int light) {
+        float w = width * 0.5F;
+        float h = height * 0.5F;
+        float[][][] faces = {
+                {{-w, h, -w}, {-w, h, w}, {w, h, w}, {w, h, -w}, {0, 1, 0}},
+                {{-w, -h, w}, {-w, -h, -w}, {w, -h, -w}, {w, -h, w}, {0, -1, 0}},
+                {{-w, -h, -w}, {-w, h, -w}, {w, h, -w}, {w, -h, -w}, {0, 0, -1}},
+                {{w, -h, w}, {w, h, w}, {-w, h, w}, {-w, -h, w}, {0, 0, 1}},
+                {{-w, -h, w}, {-w, h, w}, {-w, h, -w}, {-w, -h, -w}, {-1, 0, 0}},
+                {{w, -h, -w}, {w, h, -w}, {w, h, w}, {w, -h, w}, {1, 0, 0}}};
+        float[][] uv = {{0, 0}, {0, 1}, {1, 1}, {1, 0}};
+        org.joml.Vector3f normal = new org.joml.Vector3f();
+        org.joml.Vector3f position = new org.joml.Vector3f();
+        for (float[][] face : faces) {
+            pose.transformNormal(face[4][0], face[4][1], face[4][2], normal);
+            for (int i = 0; i < 4; i++) {
+                pose.pose().transformPosition(face[i][0], face[i][1], face[i][2], position);
+                consumer.addVertex(position.x(), position.y(), position.z(), -1, uv[i][0], uv[i][1],
+                        OverlayTexture.NO_OVERLAY, light, normal.x(), normal.y(), normal.z());
+            }
         }
     }
 

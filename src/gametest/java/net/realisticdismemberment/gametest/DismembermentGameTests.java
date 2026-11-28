@@ -157,11 +157,11 @@ public final class DismembermentGameTests {
         Zombie zombie = zombieFacingSouth(helper);
         helper.assertTrue(DismembermentApi.sever(zombie, BodyPart.RIGHT_THIGH, null), "sever right thigh");
         AttributeModifier limp = zombie.getAttribute(Attributes.MOVEMENT_SPEED).getModifier(BehaviorController.SPEED_MODIFIER);
-        helper.assertTrue(limp != null && Math.abs(limp.amount() - (DismembermentConfig.ONE_LEG_SPEED.get() - 1.0)) < 1.0E-4,
+        helper.assertTrue(limp != null && Math.abs(limp.amount() - (Math.sqrt(DismembermentConfig.ONE_LEG_SPEED.get()) - 1.0)) < 1.0E-4,
                 "one-leg speed modifier expected, got " + limp);
         helper.assertTrue(DismembermentApi.sever(zombie, BodyPart.LEFT_LEG, null), "sever left shin");
         AttributeModifier crawl = zombie.getAttribute(Attributes.MOVEMENT_SPEED).getModifier(BehaviorController.SPEED_MODIFIER);
-        helper.assertTrue(crawl != null && Math.abs(crawl.amount() - (DismembermentConfig.CRAWL_SPEED.get() - 1.0)) < 1.0E-4,
+        helper.assertTrue(crawl != null && Math.abs(crawl.amount() - (Math.sqrt(DismembermentConfig.CRAWL_SPEED.get()) - 1.0)) < 1.0E-4,
                 "crawl speed modifier expected, got " + crawl);
         helper.assertTrue(zombie.getPose() == Pose.SWIMMING, "the zombie should be prone, pose " + zombie.getPose());
         helper.assertTrue(zombie.getBbHeight() < 1.0F, "crawling hitbox should be low, height " + zombie.getBbHeight());

@@ -2,15 +2,13 @@ package net.realisticdismemberment.behavior;
 
 import java.util.Map;
 import java.util.WeakHashMap;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent;
 import net.realisticdismemberment.bodypart.BodyPart;
+import net.realisticdismemberment.combat.CombatState;
+import net.realisticdismemberment.combat.CombatStates;
 import net.realisticdismemberment.config.DismembermentConfig;
 import net.realisticdismemberment.core.InjuryOutcome;
 import net.realisticdismemberment.hit.HitInfo;
@@ -31,34 +29,23 @@ public final class HitReactions {
             return;
         }
         RECENT.put(target, new RecentHit(hit.force(), target.level().getGameTime()));
-        if (integrationReacted) {
+        if (integrationReacted || outcome.fatal) {
             return;
         }
         float staggerForce = DismembermentConfig.STAGGER_FORCE.get().floatValue();
         boolean heavy = hit.force() >= staggerForce || outcome.partDamageRatio >= 0.6F;
         boolean critical = outcome.changedFunction();
 
-        if (heavy || critical) {
-            // interrupt whatever the target was doing: drawing a bow, blocking, eating, winding up an attack
-            target.stopUsingItem();
-            if (target instanceof Player player) {
-                player.resetAttackStrengthTicker();
-            }
-            if (target instanceof Mob mob) {
-                mob.getNavigation().stop();
-            }
-            int duration = critical ? 30 : 14;
-            target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, duration, critical ? 3 : 1, false, false, false));
-        }
-
         boolean legHit = hit.part().kind() == BodyPart.Kind.LEG;
         boolean lostLeg = outcome.severed.stream().anyMatch(p -> p.kind() == BodyPart.Kind.LEG)
                 || outcome.broken.stream().anyMatch(p -> p.kind() == BodyPart.Kind.LEG);
         // loss of balance: a crushing blow to the legs or the loss of one sends the target to the ground briefly
-        if ((legHit && hit.force() >= staggerForce * 1.5F) || lostLeg || hit.force() >= staggerForce * 2.2F) {
-            if (!BehaviorController.isProne(target)) {
-                BehaviorController.knockDown(target, lostLeg ? 40 : 25);
-            }
+        boolean knockDown = (legHit && hit.force() >= staggerForce * 1.5F) || lostLeg || hit.force() >= staggerForce * 2.2F;
+        if (knockDown && !CombatStates.has(target, CombatState.CRAWLING)) {
+            CombatStates.knockDown(target, lostLeg ? 40 : 25);
+        } else if (heavy || critical) {
+            // interrupts the current action (bow, shield, eating, attack wind-up) and freezes the target briefly
+            CombatStates.stagger(target, critical ? 24 : 12);
         }
         // a severed limb flinches the body away from the blow
         if (!outcome.severed.isEmpty()) {

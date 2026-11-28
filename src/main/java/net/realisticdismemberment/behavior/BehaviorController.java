@@ -1,7 +1,5 @@
 package net.realisticdismemberment.behavior;
 
-import java.util.Map;
-import java.util.WeakHashMap;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
@@ -26,6 +24,8 @@ import net.realisticdismemberment.RealisticDismemberment;
 import net.realisticdismemberment.adapter.AdapterRegistry;
 import net.realisticdismemberment.adapter.CreatureAdapter;
 import net.realisticdismemberment.bodypart.BodyPart;
+import net.realisticdismemberment.combat.CombatState;
+import net.realisticdismemberment.combat.CombatStates;
 import net.realisticdismemberment.bodypart.BodyState;
 import net.realisticdismemberment.config.DismembermentConfig;
 import net.realisticdismemberment.core.BodyStates;
@@ -39,38 +39,18 @@ public final class BehaviorController {
     public static final ResourceLocation SPEED_MODIFIER = RealisticDismemberment.id("limb_speed");
     public static final ResourceLocation JUMP_MODIFIER = RealisticDismemberment.id("limb_jump");
 
-    /** Temporary knock-downs (vanilla fallback for heavy blows): entity -> game time when it gets back up. */
-    private static final Map<LivingEntity, Long> KNOCKED_DOWN = new WeakHashMap<>();
-
     private BehaviorController() {}
 
     // ---------------------------------------------------------------- state queries
 
-    /** Lying on the ground: no working legs (and able to crawl), or temporarily knocked down. */
+    /** Lying on the ground: crawling or knocked down (see {@link CombatStates}). */
     public static boolean isProne(LivingEntity entity) {
-        Long until = KNOCKED_DOWN.get(entity);
-        if (until != null && entity.level().getGameTime() < until) {
-            return true;
-        }
-        BodyState state = BodyStates.peek(entity);
-        return state != null && isLegless(state) && canCrawl(entity);
+        return CombatStates.isProne(entity);
     }
 
-    private static boolean isLegless(BodyState state) {
-        return LimbFunction.workingLegs(state) == 0;
-    }
-
-    private static boolean canCrawl(LivingEntity entity) {
-        CreatureAdapter adapter = AdapterRegistry.find(entity);
-        return adapter != null && adapter.supportsDismemberment() && adapter.canCrawl();
-    }
-
+    /** Knocks the entity down for a while (delegates to the combat-state system). */
     public static void knockDown(LivingEntity entity, int ticks) {
-        boolean wasProne = isProne(entity);
-        KNOCKED_DOWN.put(entity, entity.level().getGameTime() + ticks);
-        if (!wasProne) {
-            applyPose(entity, true);
-        }
+        CombatStates.knockDown(entity, ticks);
     }
 
     /**
@@ -80,10 +60,14 @@ public final class BehaviorController {
         if (!(source.getDirectEntity() instanceof LivingEntity attacker) || source.getDirectEntity() != source.getEntity()) {
             return 1.0F;
         }
+        if (CombatStates.preventsAttack(attacker)) {
+            return 0.0F; // staggered or lying on the ground
+        }
         BodyState state = BodyStates.peek(attacker);
         if (state == null || state.isPristine()) {
             return 1.0F;
         }
+        float critical = CombatStates.has(attacker, CombatState.CRITICAL_INJURY) ? 0.75F : 1.0F;
         CreatureAdapter adapter = AdapterRegistry.find(attacker);
         if (adapter == null || !adapter.supportsDismemberment()) {
             return 1.0F;
@@ -93,15 +77,15 @@ public final class BehaviorController {
         boolean main = LimbFunction.handUsable(state, mainSide);
         boolean off = LimbFunction.handUsable(state, offSide);
         if (!main && !off) {
-            return adapter.canAttackWithoutArms() ? DismembermentConfig.ARMLESS_DAMAGE.get().floatValue() : 0.0F;
+            return adapter.canAttackWithoutArms() ? DismembermentConfig.ARMLESS_DAMAGE.get().floatValue() * critical : 0.0F;
         }
         if (!main) {
-            return 0.6F; // fighting with the weak hand
+            return 0.6F * critical; // fighting with the weak hand
         }
         if (LimbFunction.armWounded(state, mainSide)) {
-            return DismembermentConfig.WOUNDED_ARM_DAMAGE.get().floatValue();
+            return DismembermentConfig.WOUNDED_ARM_DAMAGE.get().floatValue() * critical;
         }
-        return 1.0F;
+        return critical;
     }
 
     // ---------------------------------------------------------------- applying state
@@ -123,17 +107,29 @@ public final class BehaviorController {
             speed = DismembermentConfig.ONE_LEG_SPEED.get().floatValue() * Math.max(right, left);
             jump = 0.5F;
         } else {
-            speed = adapter.canCrawl() ? DismembermentConfig.CRAWL_SPEED.get().floatValue() : 0.0F;
+            // crawling: the creature drags itself with its arms; without arms it cannot move at all
+            int arms = (LimbFunction.handUsable(state, BodyPart.Side.LEFT) ? 1 : 0) + (LimbFunction.handUsable(state, BodyPart.Side.RIGHT) ? 1 : 0);
+            float armFactor = arms == 2 ? 1.0F : arms == 1 ? 0.6F : 0.0F;
+            speed = adapter.canCrawl() ? DismembermentConfig.CRAWL_SPEED.get().floatValue() * armFactor : 0.0F;
             jump = 0.0F;
         }
-        setMultiplier(entity.getAttribute(Attributes.MOVEMENT_SPEED), SPEED_MODIFIER, speed);
+        setMultiplier(entity.getAttribute(Attributes.MOVEMENT_SPEED), SPEED_MODIFIER, movementFactor(entity, speed));
         setMultiplier(entity.getAttribute(Attributes.JUMP_STRENGTH), JUMP_MODIFIER, jump);
 
         enforceHands(entity, state);
         if (entity instanceof Mob mob) {
             switchToWorkingHand(mob, state);
         }
-        applyPose(entity, isProne(entity));
+        CombatStates.refresh(entity);
+    }
+
+    /**
+     * Attribute multiplier that changes the real movement speed by {@code factor}. Mob movement uses the speed
+     * attribute twice (as the movement input and as its scale), so a mob's speed grows with the square of the
+     * attribute: the multiplier must be the square root. Player input is fixed, so for players it is linear.
+     */
+    public static float movementFactor(LivingEntity entity, float factor) {
+        return entity instanceof Player ? factor : (float) Math.sqrt(Math.max(0.0F, factor));
     }
 
     private static void clearModifiers(LivingEntity entity) {
@@ -158,7 +154,8 @@ public final class BehaviorController {
         }
     }
 
-    private static void applyPose(LivingEntity entity, boolean prone) {
+    /** Sets the lying or standing pose. Used by {@link CombatStates}. */
+    public static void applyPose(LivingEntity entity, boolean prone) {
         if (entity instanceof Player player) {
             player.setForcedPose(prone ? Pose.SWIMMING : null);
         } else if (prone && entity.getPose() != Pose.SWIMMING) {
@@ -217,11 +214,6 @@ public final class BehaviorController {
     public static void onEntityTick(EntityTickEvent.Post event) {
         if (!(event.getEntity() instanceof LivingEntity living) || living.level().isClientSide) {
             return;
-        }
-        Long until = KNOCKED_DOWN.get(living);
-        if (until != null && living.level().getGameTime() >= until) {
-            KNOCKED_DOWN.remove(living);
-            applyPose(living, isProne(living));
         }
         if (living.tickCount % 10 != 0) {
             return;

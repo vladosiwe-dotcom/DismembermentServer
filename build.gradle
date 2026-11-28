@@ -57,6 +57,7 @@ neoForge {
         }
         gameTestServer {
             type = 'gameTestServer'
+            systemProperty 'realisticdismemberment.debugHits', 'true'
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
         configureEach {

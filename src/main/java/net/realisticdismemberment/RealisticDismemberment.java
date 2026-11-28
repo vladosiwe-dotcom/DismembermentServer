@@ -37,6 +37,7 @@ public final class RealisticDismemberment {
         NeoForge.EVENT_BUS.register(BehaviorController.class);
         NeoForge.EVENT_BUS.register(net.realisticdismemberment.behavior.HitReactions.class);
         NeoForge.EVENT_BUS.register(DetachedPartTracker.class);
+        NeoForge.EVENT_BUS.register(net.realisticdismemberment.combat.CombatStates.class);
         NeoForge.EVENT_BUS.addListener(DismembermentCommand::register);
 
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {

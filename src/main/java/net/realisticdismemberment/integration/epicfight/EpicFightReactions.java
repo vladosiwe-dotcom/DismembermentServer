@@ -1,7 +1,9 @@
 package net.realisticdismemberment.integration.epicfight;
 
 import net.minecraft.world.entity.LivingEntity;
-import net.realisticdismemberment.bodypart.BodyPart;
+import net.realisticdismemberment.combat.CombatState;
+import net.realisticdismemberment.combat.CombatStates;
+import yesman.epicfight.api.event.types.entity.ApplyStunEvent;
 import net.realisticdismemberment.config.DismembermentConfig;
 import net.realisticdismemberment.core.InjuryOutcome;
 import net.realisticdismemberment.hit.HitInfo;
@@ -20,18 +22,46 @@ public final class EpicFightReactions implements CombatIntegration {
         return "epicfight";
     }
 
+    /** Injuries are turned into combat states by the core; the animation is played in {@link #onCombatState}. */
     @Override
     public boolean onInjury(LivingEntity target, HitInfo hit, InjuryOutcome outcome) {
-        if (!DismembermentConfig.EPICFIGHT_STUN_REACTIONS.get() || !outcome.changedFunction() || outcome.fatal) {
-            return false;
+        return false;
+    }
+
+    /** Our stagger and knock-down play as Epic Fight's own hit animations (synchronised by Epic Fight). */
+    @Override
+    public void onCombatState(LivingEntity entity, CombatState state, int ticks) {
+        if (!DismembermentConfig.EPICFIGHT_STUN_REACTIONS.get() || (state != CombatState.STAGGER && state != CombatState.KNOCKDOWN)) {
+            return;
         }
-        LivingEntityPatch<?> patch = EpicFightCapabilities.getEntityPatch(target, LivingEntityPatch.class);
+        LivingEntityPatch<?> patch = EpicFightCapabilities.getEntityPatch(entity, LivingEntityPatch.class);
         if (patch == null || patch.isLogicalClient()) {
-            return false;
+            return;
         }
-        boolean legLost = outcome.severed.stream().anyMatch(p -> p.kind() == BodyPart.Kind.LEG)
-                || outcome.broken.stream().anyMatch(p -> p.kind() == BodyPart.Kind.LEG);
-        StunType stun = legLost ? StunType.KNOCKDOWN : StunType.LONG;
-        return patch.applyStun(stun, 0.8F);
+        MIRRORING.set(true);
+        try {
+            patch.applyStun(state == CombatState.KNOCKDOWN ? StunType.KNOCKDOWN : StunType.LONG, ticks / 20.0F);
+        } finally {
+            MIRRORING.set(false);
+        }
+    }
+
+    private static final ThreadLocal<Boolean> MIRRORING = ThreadLocal.withInitial(() -> false);
+
+    /**
+     * The other direction: when Epic Fight stuns a creature by itself (its own heavy attacks), the matching combat
+     * state is recorded so that, for example, hits on a knocked-down body use the lying hit zones.
+     */
+    public static void onEpicFightStun(ApplyStunEvent event) {
+        if (MIRRORING.get() || !(event.getEntityPatch().getOriginal() instanceof LivingEntity entity) || entity.level().isClientSide) {
+            return;
+        }
+        StunType type = event.getStunType();
+        int ticks = Math.max(10, Math.round(event.getStunTime() * 20.0F));
+        if (type == StunType.KNOCKDOWN) {
+            CombatStates.mirrorIntegrationState(entity, CombatState.KNOCKDOWN, Math.max(ticks, 30));
+        } else if (type == StunType.LONG || type == StunType.HOLD) {
+            CombatStates.mirrorIntegrationState(entity, CombatState.STAGGER, ticks);
+        }
     }
 }

@@ -17,6 +17,7 @@ public final class EpicFightIntegration {
     public static void init(IEventBus modBus) {
         HitResolver.register(new EpicFightHitProvider());
         CombatIntegration.register(new EpicFightReactions());
+        yesman.epicfight.api.event.EpicFightEventHooks.Entity.APPLY_STUN.registerEvent(EpicFightReactions::onEpicFightStun);
         if (FMLEnvironment.dist.isClient()) {
             net.realisticdismemberment.integration.epicfight.client.EpicFightRenderHooks.init();
         }

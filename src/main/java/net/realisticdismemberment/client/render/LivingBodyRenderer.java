@@ -71,6 +71,10 @@ public final class LivingBodyRenderer {
         if (ClientConfig.DEATH_CONVULSIONS.get() && entity.deathTime > 0) {
             convulse(entity, resolved, partialTick);
         }
+        if (ClientConfig.INJURY_ANIMATIONS.get() && entity.deathTime == 0 && !(entity instanceof Player)
+                && entity.getPose() == Pose.SWIMMING && !entity.isInWater()) {
+            crawl(entity, resolved, partialTick);
+        }
         LimbRenderPlan plan = LimbRenderPlan.build(resolved, state, ClientConfig.HIDE_SEVERED_PARTS.get(), ClientConfig.WOUND_OVERLAYS.get());
         if (plan == null) {
             return;
@@ -104,6 +108,13 @@ public final class LivingBodyRenderer {
             poseStack.mulPose(Axis.XP.rotationDegrees(-90.0F));
             return;
         }
+        float stagger = net.realisticdismemberment.combat.CombatStates.clientStaggerProgress(entity, partialTick);
+        if (stagger > 0.0F && entity.deathTime == 0) {
+            // rocked back by the blow, recovering over the stagger time
+            float amount = Math.min(1.0F, stagger / 8.0F);
+            poseStack.mulPose(Axis.XP.rotationDegrees(-14.0F * amount));
+            poseStack.mulPose(Axis.ZP.rotationDegrees(Mth.sin(stagger * 1.3F) * 4.0F * amount));
+        }
         int legs = LimbFunction.workingLegs(state);
         if (legs == 1 && entity.deathTime == 0) {
             float walk = entity.walkAnimation.position(partialTick);
@@ -114,6 +125,55 @@ public final class LivingBodyRenderer {
             float hop = Math.abs(Mth.sin(walk * 0.6662F)) * 0.12F * speed;
             poseStack.translate(0.0F, -hop, 0.0F);
             poseStack.mulPose(Axis.ZP.rotationDegrees(lean));
+        }
+    }
+
+    /**
+     * Crawling: lying face down (see {@link #afterSetupRotations}), the arms reach forward in turn and pull the body,
+     * the head is raised to look ahead. In model space "forward along the ground" is the arm pointing up (-PI).
+     */
+    private static void crawl(LivingEntity entity, ClientModelMappings.ResolvedModel resolved, float partialTick) {
+        float pos = entity.walkAnimation.position(partialTick) * 0.6F;
+        float speed = Math.min(1.0F, entity.walkAnimation.speed(partialTick) * 2.5F);
+        float idle = (entity.tickCount + partialTick) * 0.05F;
+        float stroke = Mth.sin(pos) * speed + Mth.sin(idle) * 0.08F;
+        ModelPart right = resolved.part("right_arm");
+        ModelPart left = resolved.part("left_arm");
+        if (right != null) {
+            right.xRot = -2.7F + stroke * 0.7F;
+            right.yRot = 0.0F;
+            right.zRot = 0.25F + Math.max(0.0F, -stroke) * 0.3F;
+        }
+        if (left != null) {
+            left.xRot = -2.7F - stroke * 0.7F;
+            left.yRot = 0.0F;
+            left.zRot = -0.25F - Math.max(0.0F, stroke) * 0.3F;
+        }
+        ModelPart arms = resolved.part("arms");
+        if (arms != null) {
+            arms.xRot = -2.4F + stroke * 0.3F;
+        }
+        ModelPart head = resolved.part("head");
+        if (head != null) {
+            head.xRot = -0.9F;
+        }
+        // what is left of the legs drags behind
+        for (String name : new String[]{"right_leg", "left_leg", "right_pants", "left_pants"}) {
+            ModelPart leg = resolved.part(name);
+            if (leg != null) {
+                leg.xRot = 0.1F + Mth.sin(pos + (name.startsWith("right") ? 0.0F : Mth.PI)) * 0.15F * speed;
+            }
+        }
+        ModelPart hat = resolved.part("hat");
+        if (hat != null && head != null) {
+            hat.copyFrom(head);
+        }
+        for (String sleeve : new String[]{"right_sleeve", "left_sleeve"}) {
+            ModelPart part = resolved.part(sleeve);
+            ModelPart arm = sleeve.startsWith("right") ? right : left;
+            if (part != null && arm != null) {
+                part.copyFrom(arm);
+            }
         }
     }
 

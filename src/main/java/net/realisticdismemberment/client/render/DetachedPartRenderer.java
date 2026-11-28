@@ -57,9 +57,13 @@ public class DetachedPartRenderer extends EntityRenderer<DetachedPartEntity> {
                 if (modelPart == null || !modelPart.visible && !segment.withChildren()) {
                     continue;
                 }
+                // the body keeps a short stump where a whole limb was cut off; the piece starts below it so that body
+                // and piece together have exactly the original length
+                float from = part == entity.rootPart() && part.isUpperLimb() && segment.from() <= 0.0F && !segment.withChildren()
+                        ? LimbRenderPlan.STUMP : segment.from();
                 for (int i = 0; i < modelPart.cubes.size(); i++) {
                     if (segment.cube() < 0 || segment.cube() == i) {
-                        pieces.add(new Piece(part, modelPart, modelPart.cubes.get(i), segment.from(), segment.to(), segment.withChildren()));
+                        pieces.add(new Piece(part, modelPart, modelPart.cubes.get(i), from, segment.to(), segment.withChildren()));
                     }
                 }
             }

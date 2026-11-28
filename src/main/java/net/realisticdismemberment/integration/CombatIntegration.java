@@ -21,6 +21,14 @@ public interface CombatIntegration {
      */
     boolean onInjury(LivingEntity target, HitInfo hit, InjuryOutcome outcome);
 
+    /**
+     * A timed combat state ({@link net.realisticdismemberment.combat.CombatState#STAGGER},
+     * {@link net.realisticdismemberment.combat.CombatState#KNOCKDOWN}) just started on the server; play the
+     * integration's own animation for it. Default: nothing.
+     */
+    default void onCombatState(LivingEntity entity, net.realisticdismemberment.combat.CombatState state, int ticks) {
+    }
+
     static void register(CombatIntegration integration) {
         REGISTERED.removeIf(i -> i.name().equals(integration.name()));
         REGISTERED.add(integration);

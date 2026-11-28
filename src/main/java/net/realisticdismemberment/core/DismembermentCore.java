@@ -232,6 +232,7 @@ public final class DismembermentCore {
             BodyState state = BodyStates.peek(living);
             if (state != null && !state.isPristine()) {
                 ModNetwork.syncTo(player, living, state);
+                ModNetwork.sendCombatStateTo(player, net.realisticdismemberment.combat.CombatStates.snapshot(living));
             }
         }
     }

@@ -93,7 +93,8 @@ public final class DamageProcessor {
                 BehaviorController.refresh(target, adapter, state);
             }
             boolean integrationReacted = CombatIntegration.dispatch(target, hit, outcome);
-            HitReactions.apply(target, hit, outcome, integrationReacted);
+            // reactions run even when an integration reacted: they start the combat states the integration animates
+            HitReactions.apply(target, hit, outcome, false);
             EffectDispatcher.send(target, adapter, hit, outcome);
             DismembermentCore.markDirty(target, true);
             if (outcome.fatal && !target.isDeadOrDying()) {

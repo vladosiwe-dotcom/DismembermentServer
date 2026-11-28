@@ -128,6 +128,57 @@ public final class BodyFrame {
         return best;
     }
 
+    /** Result of a bounded ray cast: the zone and the fraction (0..1) of the segment where it was entered. */
+    public record SegmentHit(BodyPart part, float fraction) {}
+
+    /**
+     * Finds the first zone that the segment {@code from -> to} enters, or {@code null}. Unlike {@link #raycast} the
+     * segment has an end, so it answers "did this point of the blade cross the body during this step".
+     */
+    @Nullable
+    public SegmentHit segment(Vec3 from, Vec3 to, Set<BodyPart> missing) {
+        Vec3 delta = to.subtract(from);
+        double length = delta.length();
+        if (length < 1.0E-6) {
+            float[] p = this.toModel(from);
+            for (PartZone zone : this.layout.zones()) {
+                if (!missing.contains(zone.part()) && zone.inflate(ZONE_TOLERANCE_PX).distanceSq(p[0], p[1], p[2]) <= 0.0F) {
+                    return new SegmentHit(zone.part(), 0.0F);
+                }
+            }
+            return null;
+        }
+        float[] o = this.toModel(from);
+        float[] d = this.toModelDirection(delta.scale(1.0 / length));
+        float maxT = (float) (length / this.blocksPerPixel);
+        BodyPart best = null;
+        float bestT = Float.POSITIVE_INFINITY;
+        float neckT = Float.NaN;
+        for (PartZone zone : this.layout.zones()) {
+            if (missing.contains(zone.part())) {
+                continue;
+            }
+            float t = zone.inflate(ZONE_TOLERANCE_PX).intersect(o[0], o[1], o[2], d[0], d[1], d[2]);
+            if (Float.isNaN(t) || t > maxT) {
+                continue;
+            }
+            if (zone.part() == BodyPart.NECK) {
+                neckT = t;
+            }
+            if (t < bestT) {
+                bestT = t;
+                best = zone.part();
+            }
+        }
+        if (best == null) {
+            return null;
+        }
+        if (!Float.isNaN(neckT) && (best == BodyPart.HEAD || best == BodyPart.TORSO) && neckT - bestT <= NECK_PRIORITY_PX) {
+            return new SegmentHit(BodyPart.NECK, neckT / maxT);
+        }
+        return new SegmentHit(best, bestT / maxT);
+    }
+
     /** Zone closest to a world point. */
     public BodyPart nearest(Vec3 point, Set<BodyPart> missing) {
         float[] p = this.toModel(point);
