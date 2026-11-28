@@ -58,12 +58,49 @@ public final class LivingBodyRenderer {
         current = entity;
     }
 
+    /** Set when a model animation mod animates the current creature's model after {@code setupAnim}. */
+    @Nullable
+    private static java.util.function.Predicate<EntityModel<?>> externalAnimator;
+    @Nullable
+    private static Deferred deferred;
+
+    private record Deferred(LivingEntity entity, EntityModel<?> model, float partialTick) {}
+
+    /**
+     * Lets an integration (Entity Model Features) declare which models it animates itself during rendering: for those,
+     * the changes below are applied when it reports its animation finished, or they would be overwritten.
+     */
+    public static void setExternalAnimator(java.util.function.Predicate<EntityModel<?>> animator) {
+        externalAnimator = animator;
+    }
+
     /** After {@code setupAnim}: hide severed parts and apply injury animation tweaks. */
     public static void afterSetupAnim(LivingEntity entity, EntityModel<?> model, float partialTick) {
         BodyState state = BodyStates.peek(entity);
         if (state == null || state.isPristine() || !ClientConfig.SPEC.isLoaded()) {
             return;
         }
+        if (externalAnimator != null && externalAnimator.test(model)) {
+            deferred = new Deferred(entity, model, partialTick);
+            return;
+        }
+        apply(entity, model, state, partialTick);
+    }
+
+    /** The external animation of {@code entity}'s model has finished: now hide parts and adjust the pose. */
+    public static void afterExternalAnimation(Object animatedEntity) {
+        Deferred d = deferred;
+        if (d == null || d.entity() != animatedEntity) {
+            return;
+        }
+        deferred = null;
+        BodyState state = BodyStates.peek(d.entity());
+        if (state != null) {
+            apply(d.entity(), d.model(), state, d.partialTick());
+        }
+    }
+
+    private static void apply(LivingEntity entity, EntityModel<?> model, BodyState state, float partialTick) {
         ClientModelMappings.ResolvedModel resolved = ClientModelMappings.resolve(model);
         if (resolved == null) {
             return;
@@ -233,6 +270,7 @@ public final class LivingBodyRenderer {
             }
         }
         current = null;
+        deferred = null;
     }
 
     // ------------------------------------------------------------------ drawing (called from the layer)

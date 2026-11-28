@@ -42,6 +42,9 @@ public final class ClientSetup {
     }
 
     private static void clientSetup(FMLClientSetupEvent event) {
+        if (net.neoforged.fml.ModList.get().isLoaded("entity_model_features")) {
+            event.enqueueWork(net.realisticdismemberment.integration.emf.EmfIntegration::init);
+        }
         DetachedPartEntity.setClientFx(new DetachedPartEntity.ClientFx() {
             @Override
             public void trail(DetachedPartEntity part) {

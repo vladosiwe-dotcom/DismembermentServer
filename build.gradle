@@ -102,6 +102,9 @@ configurations {
 
 dependencies {
     compileOnly "maven.modrinth:epic-fight:${epicfight_version}"
+    // Entity Model Features: only its public EMFAnimationApi is used, and only when the mod is installed
+    compileOnly "maven.modrinth:entity-model-features:${emf_version}"
+    compileOnly "maven.modrinth:entitytexturefeatures:${etf_version}"
     // Compatibility matrix (client looks only): -PwithEmf=true adds Entity Model Features and its required
     // Entity Texture Features; -PwithEtf=true adds Entity Texture Features alone.
     if (project.findProperty('withEmf') == 'true') {
