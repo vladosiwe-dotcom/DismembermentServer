@@ -82,16 +82,25 @@ public final class StuckProjectileRenderer {
             default -> { z = b[5]; out.set(0, 0, 1); }
         }
         out.add((random.nextFloat() - 0.5F) * 0.6F, (random.nextFloat() - 0.5F) * 0.6F, (random.nextFloat() - 0.5F) * 0.6F).normalize();
+        drawShaft(pose, consumer, new Vector3f(x, y, z), out, light, overlay);
+    }
+
+    /** An arrow entering at {@code point} (model pixels) with its shaft sticking out along {@code out}. */
+    public static void drawShaft(PoseStack.Pose pose, VertexConsumer consumer, Vector3f point, Vector3f out, int light, int overlay) {
         Vector3f side1 = new Vector3f(out).cross(Math.abs(out.y) < 0.9F ? new Vector3f(0, 1, 0) : new Vector3f(1, 0, 0)).normalize();
         Vector3f side2 = new Vector3f(out).cross(side1).normalize();
         float inside = 1.5F;
         float outside = 7.0F;
         float half = 1.25F;
-        Vector3f start = new Vector3f(x, y, z).sub(new Vector3f(out).mul(inside));
-        Vector3f end = new Vector3f(x, y, z).add(new Vector3f(out).mul(outside));
+        Vector3f start = new Vector3f(point).sub(new Vector3f(out).mul(inside));
+        Vector3f end = new Vector3f(point).add(new Vector3f(out).mul(outside));
         // two crossed planes, as vanilla draws arrow shafts (texture: shaft at u 0..0.5, v 0..5/32)
         quad(pose, consumer, start, end, side1, half, light, overlay);
         quad(pose, consumer, start, end, side2, half, light, overlay);
+    }
+
+    public static RenderType renderType() {
+        return RenderType.entityCutoutNoCull(ARROW);
     }
 
     private static void quad(PoseStack.Pose pose, VertexConsumer consumer, Vector3f start, Vector3f end, Vector3f side, float half,

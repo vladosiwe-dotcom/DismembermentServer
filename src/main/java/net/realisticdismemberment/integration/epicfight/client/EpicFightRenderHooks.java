@@ -67,6 +67,87 @@ public final class EpicFightRenderHooks {
         if (separation >= 0.0F) {
             tiltHead(event, entity, separation);
         }
+        if (state.totalStuck() > 0) {
+            drawStuckArrows(event, entity, state);
+        }
+    }
+
+    /** Armature segment (from joint, to joint) carrying each body part, with the part's half thickness in blocks. */
+    private record Segment(String from, String to, float radius) {}
+
+    private static Segment segment(BodyPart part) {
+        return switch (part) {
+            case HEAD -> new Segment("Head", null, 0.25F);
+            case TORSO -> new Segment("Torso", "Head", 0.16F);
+            case RIGHT_ARM -> new Segment("Arm_R", "Elbow_R", 0.13F);
+            case RIGHT_FOREARM -> new Segment("Elbow_R", "Hand_R", 0.13F);
+            case LEFT_ARM -> new Segment("Arm_L", "Elbow_L", 0.13F);
+            case LEFT_FOREARM -> new Segment("Elbow_L", "Hand_L", 0.13F);
+            case RIGHT_THIGH -> new Segment("Thigh_R", "Leg_R", 0.13F);
+            case RIGHT_LEG -> new Segment("Leg_R", "Thigh_R", -0.13F); // runs on past the knee, away from the hip
+            case LEFT_THIGH -> new Segment("Thigh_L", "Leg_L", 0.13F);
+            case LEFT_LEG -> new Segment("Leg_L", "Thigh_L", -0.13F);
+            default -> null;
+        };
+    }
+
+    /**
+     * Stuck arrows on the skinned mesh: each is placed on the segment between the part's joint and the next one, at
+     * a stable random point and angle around it, so it follows every animation Epic Fight plays.
+     */
+    private static void drawStuckArrows(PrepareModelEvent event, LivingEntity entity, BodyState state) {
+        Armature armature = event.getEntityPatch().getArmature();
+        if (armature == null) {
+            return;
+        }
+        Pose pose = event.getEntityPatch().getAnimator().getPose(event.getPartialTicks());
+        VertexConsumer consumer = event.getBuffer().getBuffer(net.realisticdismemberment.client.render.StuckProjectileRenderer.renderType());
+        PoseStack.Pose last = event.getPoseStack().last();
+        for (BodyPart part : BodyPart.values()) {
+            int count = state.stuck(part);
+            Segment segment = count == 0 || state.isMissing(part) ? null : segment(part);
+            if (segment == null) {
+                continue;
+            }
+            Joint fromJoint = armature.searchJointByName(segment.from());
+            if (fromJoint == null) {
+                continue;
+            }
+            OpenMatrix4f fromMatrix = armature.getBoundTransformFor(pose, fromJoint);
+            Vec3 a = OpenMatrix4f.transform(fromMatrix, Vec3.ZERO);
+            Vec3 b;
+            if (segment.to() == null) {
+                b = OpenMatrix4f.transform(fromMatrix, new Vec3(0.0, 0.5, 0.0)); // the head rises half a block from the neck
+            } else {
+                Joint toJoint = armature.searchJointByName(segment.to());
+                if (toJoint == null) {
+                    continue;
+                }
+                b = OpenMatrix4f.transform(armature.getBoundTransformFor(pose, toJoint), Vec3.ZERO);
+                if (segment.radius() < 0.0F) {
+                    b = a.add(a.subtract(b)); // lower leg: as long as the thigh, continuing away from it
+                }
+            }
+            Vec3 axis = b.subtract(a);
+            if (axis.lengthSqr() < 1.0E-6) {
+                continue;
+            }
+            Vec3 dir = axis.normalize();
+            Vec3 u = dir.cross(Math.abs(dir.y) < 0.9 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0)).normalize();
+            Vec3 w = dir.cross(u);
+            float radius = Math.abs(segment.radius());
+            for (int k = 0; k < count; k++) {
+                net.minecraft.util.RandomSource random = net.minecraft.util.RandomSource.create(entity.getId() * 9973L + part.ordinal() * 131L + k);
+                double along = 0.2 + random.nextDouble() * 0.6;
+                double angle = random.nextDouble() * Math.PI * 2.0;
+                Vec3 out = u.scale(Math.cos(angle)).add(w.scale(Math.sin(angle)));
+                Vec3 point = a.add(axis.scale(along)).add(out.scale(radius));
+                out = out.add(dir.scale((random.nextDouble() - 0.5) * 0.6)).normalize();
+                net.realisticdismemberment.client.render.StuckProjectileRenderer.drawShaft(last, consumer,
+                        new org.joml.Vector3f((float) point.x * 16.0F, (float) point.y * 16.0F, (float) point.z * 16.0F),
+                        new org.joml.Vector3f((float) out.x, (float) out.y, (float) out.z), event.getPackedLight(), OverlayTexture.NO_OVERLAY);
+            }
+        }
     }
 
     /**
