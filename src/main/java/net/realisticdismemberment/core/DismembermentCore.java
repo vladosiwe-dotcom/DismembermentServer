@@ -55,8 +55,8 @@ public final class DismembermentCore {
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onIncomingDamage(LivingIncomingDamageEvent event) {
         LivingEntity target = event.getEntity();
-        if (target.level().isClientSide || !DismembermentConfig.active()) {
-            return;
+        if (target.level().isClientSide || !DismembermentConfig.active() || event.getSource().is(ModRegistries.FATAL_INJURY)) {
+            return; // the finishing damage of a fatal injury is not a new hit
         }
 
         // the attacker's own injuries limit what it can do
@@ -131,7 +131,14 @@ public final class DismembermentCore {
                             target.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(ModRegistries.FATAL_INJURY),
                             fatal.attacker());
                     target.invulnerableTime = 0;
-                    target.hurt(source, Float.MAX_VALUE);
+                    // a large but finite amount: Float.MAX_VALUE turns into infinity under damage multipliers and
+                    // leaves NaN health, an entity that is neither alive nor dying
+                    float lethal = (target.getMaxHealth() + target.getAbsorptionAmount()) * 100.0F + 1000.0F;
+                    target.hurt(source, lethal);
+                    if (target.isAlive() && !target.isDeadOrDying() && !(target instanceof net.minecraft.world.entity.player.Player player && player.isCreative())) {
+                        // something cancelled the damage (another mod, a totem is fine and handled by vanilla)
+                        net.realisticdismemberment.RealisticDismemberment.LOGGER.debug("Fatal injury on {} was prevented", target);
+                    }
                 }
             }
         }

@@ -179,7 +179,8 @@ public final class DismembermentGameTests {
         helper.assertTrue(BodyStates.get(zombie).isMissing(BodyPart.HEAD), "the head goes with the neck");
         helper.assertTrue(zombie.getItemBySlot(EquipmentSlot.HEAD).isEmpty(), "the helmet falls with the head");
         helper.succeedWhen(() -> {
-            helper.assertTrue(!zombie.isAlive(), "a decapitated zombie must die");
+            helper.assertTrue(zombie.isRemoved(), "a decapitated zombie must die and be removed after its death animation, health="
+                    + zombie.getHealth() + " deathTime=" + zombie.deathTime);
             AABB area = new AABB(helper.absolutePos(net.minecraft.core.BlockPos.ZERO)).inflate(12);
             helper.assertTrue(helper.getLevel().getEntitiesOfClass(DetachedPartEntity.class, area, p -> p.rootPart() == BodyPart.NECK
                     && p.segments().contains(BodyPart.HEAD)).size() == 1, "exactly one detached head");
@@ -202,7 +203,8 @@ public final class DismembermentGameTests {
         player.discard();
         BodyState state = BodyStates.get(zombie);
         helper.assertTrue(state.isSevered(BodyPart.NECK), "neck should be cut: " + describe(state));
-        helper.succeedWhen(() -> helper.assertTrue(!zombie.isAlive(), "decapitated zombie must die"));
+        helper.succeedWhen(() -> helper.assertTrue(zombie.isRemoved() && zombie.getHealth() == 0.0F,
+                "decapitated zombie must die normally, health=" + zombie.getHealth()));
     }
 
     /** A skeleton that loses a hand drops its bow: bows need both hands. */

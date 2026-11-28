@@ -40,6 +40,8 @@ import net.realisticdismemberment.hit.BodyFrame;
 public final class MobCoverageGameTests {
     private static final String ARENA = "arena";
 
+    private static final List<Mob> DECAPITATED = new ArrayList<>();
+
     private MobCoverageGameTests() {}
 
     private static final List<EntityType<? extends Mob>> MOBS = List.of(EntityType.ZOMBIE, EntityType.SKELETON, EntityType.HUSK,
@@ -126,6 +128,7 @@ public final class MobCoverageGameTests {
     public static void everySeverablePartOnEveryMob(GameTestHelper helper) {
         List<String> failures = new ArrayList<>();
         AABB area = new AABB(helper.absolutePos(net.minecraft.core.BlockPos.ZERO)).inflate(16);
+        DECAPITATED.clear();
         int checked = 0;
         for (EntityType<? extends Mob> type : MOBS) {
             for (BodyPart part : BodyPart.values()) {
@@ -165,16 +168,24 @@ public final class MobCoverageGameTests {
                         failures.add(type.toShortString() + ":" + part.id() + " hands holding " + held);
                     }
                 }
-                checked++;
-                if (mob.isAlive()) {
+                if (part == BodyPart.NECK) {
+                    DECAPITATED.add(mob);
+                } else {
                     mob.discard();
                 }
+                checked++;
             }
         }
         helper.getLevel().getEntitiesOfClass(DetachedPartEntity.class, area).forEach(DetachedPartEntity::discard);
         helper.assertTrue(failures.isEmpty(), "sever failures: " + failures);
         RealisticDismemberment.LOGGER.info("Severed {} parts on {} creature types", checked, MOBS.size());
-        helper.succeed();
+        // every decapitated creature dies normally: health 0, death animation, removal
+        helper.succeedWhen(() -> {
+            for (Mob mob : DECAPITATED) {
+                helper.assertTrue(mob.isRemoved() && mob.getHealth() == 0.0F, mob.getType().toShortString()
+                        + " decapitated but health=" + mob.getHealth() + " deathTime=" + mob.deathTime);
+            }
+        });
     }
 
     /** Cutting the forearm and then the rest of the arm: two separate pieces, no duplicate, no third cut. */
@@ -216,6 +227,7 @@ public final class MobCoverageGameTests {
         BodyState state = BodyStates.get(zombie);
         helper.assertTrue(state.condition(BodyPart.HEAD).isLost(), "the head should be destroyed");
         helper.assertTrue(zombie.getHealth() > 0.0F, "the blow alone must not have been lethal, health " + zombie.getHealth());
-        helper.succeedWhen(() -> helper.assertTrue(!zombie.isAlive(), "a crushed head is fatal"));
+        helper.succeedWhen(() -> helper.assertTrue(zombie.isRemoved() && zombie.getHealth() == 0.0F,
+                "a crushed head is fatal, health=" + zombie.getHealth() + " deathTime=" + zombie.deathTime));
     }
 }

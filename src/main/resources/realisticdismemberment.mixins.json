@@ -7,7 +7,8 @@
   "client": [
     "client.LivingEntityRendererMixin",
     "client.HumanoidArmorLayerMixin",
-    "client.ItemInHandLayerMixin"
+    "client.ItemInHandLayerMixin",
+    "client.RenderLayerMixin"
   ],
   "injectors": { "defaultRequire": 1 }
 }
