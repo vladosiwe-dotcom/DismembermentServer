@@ -200,8 +200,8 @@ public final class VisualCheck {
                 if (step.screenshot() != null && CORE) {
                     for (var entity : mc.level.entitiesForRendering()) {
                         if (entity instanceof net.minecraft.world.entity.LivingEntity living && !(living instanceof net.minecraft.world.entity.player.Player)) {
-                            var server = mc.getSingleplayerServer().overworld().getEntity(living.getUUID());
-                            var serverState = server instanceof net.minecraft.world.entity.LivingEntity l ? net.realisticdismemberment.core.BodyStates.peek(l) : null;
+                            var serverEntity = mc.getSingleplayerServer().overworld().getEntity(living.getUUID());
+                            var serverState = serverEntity instanceof net.minecraft.world.entity.LivingEntity l ? net.realisticdismemberment.core.BodyStates.peek(l) : null;
                             var clientState = net.realisticdismemberment.core.BodyStates.peek(living);
                             StringBuilder sb = new StringBuilder();
                             for (var part : net.realisticdismemberment.bodypart.BodyPart.values()) {
