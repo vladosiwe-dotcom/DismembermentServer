@@ -39,6 +39,7 @@ public final class RealisticDismemberment {
         NeoForge.EVENT_BUS.register(DetachedPartTracker.class);
         NeoForge.EVENT_BUS.register(net.realisticdismemberment.combat.CombatStates.class);
         NeoForge.EVENT_BUS.register(net.realisticdismemberment.core.ProjectilePenetration.class);
+        NeoForge.EVENT_BUS.register(net.realisticdismemberment.core.Decapitation.class);
         NeoForge.EVENT_BUS.register(net.realisticdismemberment.anatomy.AnatomyProfiles.class);
         NeoForge.EVENT_BUS.register(net.realisticdismemberment.weapon.WeaponStatsRegistry.class);
         NeoForge.EVENT_BUS.addListener(DismembermentCommand::register);

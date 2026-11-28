@@ -152,7 +152,12 @@ public final class MobCoverageGameTests {
                     }
                 }
                 List<DetachedPartEntity> pieces = helper.getLevel().getEntitiesOfClass(DetachedPartEntity.class, area);
-                if (pieces.size() != 1 || pieces.get(0).rootPart() != part || !pieces.get(0).segments().equals(part.withDescendants())) {
+                if (part == BodyPart.NECK) {
+                    // the head leaves the body after the separation animation: checked below
+                    if (!pieces.isEmpty()) {
+                        failures.add(type.toShortString() + ":neck head spawned instantly, before the separation");
+                    }
+                } else if (pieces.size() != 1 || pieces.get(0).rootPart() != part || !pieces.get(0).segments().equals(part.withDescendants())) {
                     failures.add(type.toShortString() + ":" + part.id() + " pieces=" + pieces.stream().map(p -> p.rootPart() + "" + p.segments()).toList());
                 }
                 if (part.kind() == BodyPart.Kind.ARM) {
@@ -179,9 +184,12 @@ public final class MobCoverageGameTests {
         helper.getLevel().getEntitiesOfClass(DetachedPartEntity.class, area).forEach(DetachedPartEntity::discard);
         helper.assertTrue(failures.isEmpty(), "sever failures: " + failures);
         RealisticDismemberment.LOGGER.info("Severed {} parts on {} creature types", checked, MOBS.size());
-        // every decapitated creature dies normally: health 0, death animation, removal
+        // every decapitated creature: exactly one head leaves the body after the separation, then it dies normally
         helper.succeedWhen(() -> {
             for (Mob mob : DECAPITATED) {
+                long heads = helper.getLevel().getEntitiesOfClass(DetachedPartEntity.class, helper.getBounds().inflate(4),
+                        p -> p.sourceEntityId() == mob.getId() && p.rootPart() == BodyPart.NECK && p.segments().contains(BodyPart.HEAD)).size();
+                helper.assertTrue(heads == 1, mob.getType().toShortString() + " heads: " + heads);
                 helper.assertTrue(mob.isRemoved() && mob.getHealth() == 0.0F, mob.getType().toShortString()
                         + " decapitated but health=" + mob.getHealth() + " deathTime=" + mob.deathTime);
             }

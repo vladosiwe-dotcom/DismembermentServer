@@ -75,7 +75,12 @@ public final class LivingBodyRenderer {
                 && entity.getPose() == Pose.SWIMMING && !entity.isInWater()) {
             crawl(entity, resolved, partialTick);
         }
-        LimbRenderPlan plan = LimbRenderPlan.build(resolved, state, ClientConfig.HIDE_SEVERED_PARTS.get(), ClientConfig.WOUND_OVERLAYS.get());
+        float separation = net.realisticdismemberment.client.fx.DecapitationAnimations.progress(entity, partialTick);
+        if (separation >= 0.0F) {
+            tiltHead(entity, resolved, separation);
+        }
+        LimbRenderPlan plan = LimbRenderPlan.build(resolved, state, ClientConfig.HIDE_SEVERED_PARTS.get(), ClientConfig.WOUND_OVERLAYS.get(),
+                separation >= 0.0F);
         if (plan == null) {
             return;
         }
@@ -125,6 +130,33 @@ public final class LivingBodyRenderer {
             float hop = Math.abs(Mth.sin(walk * 0.6662F)) * 0.12F * speed;
             poseStack.translate(0.0F, -hop, 0.0F);
             poseStack.mulPose(Axis.ZP.rotationDegrees(lean));
+        }
+    }
+
+    /**
+     * The head, cut through the neck, tips off along the blow and sinks: accelerating rotation about the neck pivot
+     * plus a short slide. Directions are the blow in the creature's own frame (model space: +X is the creature's
+     * left, -Z its front).
+     */
+    private static void tiltHead(LivingEntity entity, ClientModelMappings.ResolvedModel resolved, float progress) {
+        ModelPart head = resolved.part("head");
+        if (head == null) {
+            return;
+        }
+        net.minecraft.world.phys.Vec3 dir = net.realisticdismemberment.client.fx.DecapitationAnimations.direction(entity);
+        float yaw = entity.yBodyRot * Mth.DEG_TO_RAD;
+        float forward = (float) (dir.x * -Mth.sin(yaw) + dir.z * Mth.cos(yaw));
+        float right = (float) (dir.x * -Mth.cos(yaw) + dir.z * -Mth.sin(yaw));
+        float eased = progress * progress;
+        float angle = eased * 1.2F;
+        head.xRot += forward * angle;
+        head.zRot += right * angle;
+        head.x += -right * eased * 2.5F;
+        head.z += -forward * eased * 2.5F;
+        head.y += eased * 1.5F;
+        ModelPart hat = resolved.part("hat");
+        if (hat != null && hat != head) {
+            hat.copyFrom(head);
         }
     }
 

@@ -47,6 +47,10 @@ public final class ModRegistries {
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_BONE_BREAK = sound("bone_break");
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_SPLATTER = sound("splatter");
     public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_PART_LAND = sound("part_land");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_DECAPITATION = sound("decapitation");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_ARROW_PIERCE = sound("arrow_pierce");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_ARROW_STUCK = sound("arrow_stuck");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SOUND_BONE_HIT = sound("bone_hit");
 
     /** Data-pack damage type used when an injury, not the blow itself, finishes a creature (decapitation, crushed skull). */
     public static final ResourceKey<DamageType> FATAL_INJURY = ResourceKey.create(Registries.DAMAGE_TYPE, RealisticDismemberment.id("fatal_injury"));

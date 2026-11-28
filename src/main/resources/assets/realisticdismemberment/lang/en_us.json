@@ -7,5 +7,9 @@
   "subtitles.realisticdismemberment.sever": "Limb severed",
   "subtitles.realisticdismemberment.bone_break": "Bone cracks",
   "subtitles.realisticdismemberment.splatter": "Blood splatters",
-  "subtitles.realisticdismemberment.part_land": "Body part lands"
+  "subtitles.realisticdismemberment.part_land": "Body part lands",
+  "subtitles.realisticdismemberment.decapitation": "Decapitation",
+  "subtitles.realisticdismemberment.arrow_pierce": "Arrow passes through",
+  "subtitles.realisticdismemberment.arrow_stuck": "Arrow lodges",
+  "subtitles.realisticdismemberment.bone_hit": "Bone struck"
 }

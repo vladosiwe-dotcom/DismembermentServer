@@ -52,7 +52,20 @@ public final class BloodEffects {
         boolean fatal = payload.has(HitEffectPayload.FLAG_FATAL);
         boolean broken = payload.has(HitEffectPayload.FLAG_BROKEN);
 
-        playSounds(level, point, blood, type, severed, broken, heavy, fatal, payload.intensity(), random);
+        boolean separated = payload.has(HitEffectPayload.FLAG_SEPARATED);
+        if (separated) {
+            // the head leaves the body: its own sound and a fountain from the neck
+            float volume = ClientConfig.SOUND_VOLUME.get().floatValue();
+            if (volume > 0.0F) {
+                play(level, point, ModRegistries.SOUND_DECAPITATION.get(), volume, 0.95F + random.nextFloat() * 0.1F);
+            }
+        } else {
+            playSounds(level, point, blood, type, severed, broken, heavy, fatal, payload.intensity(), random);
+            if (payload.has(HitEffectPayload.FLAG_PROJECTILE) && ClientConfig.SOUND_VOLUME.get() > 0.0) {
+                play(level, point, payload.has(HitEffectPayload.FLAG_PENETRATED) ? ModRegistries.SOUND_ARROW_PIERCE.get() : ModRegistries.SOUND_ARROW_STUCK.get(),
+                        ClientConfig.SOUND_VOLUME.get().floatValue(), 0.9F + random.nextFloat() * 0.2F);
+            }
+        }
 
         double scale = ClientConfig.bloodScale();
         if (scale <= 0.0 || blood == BloodType.NONE) {
@@ -109,7 +122,11 @@ public final class BloodEffects {
             play(level, p, net.minecraft.sounds.SoundEvents.SNOW_HIT, volume, pitch);
             return;
         }
-        play(level, p, ModRegistries.SOUND_FLESH_HIT.get(), volume * Math.min(1.0F, 0.5F + intensity * 0.25F), pitch * (blood.isLiquid() ? 1.0F : 1.3F));
+        if (blood == BloodType.BONE || blood == BloodType.ASH) {
+            play(level, p, ModRegistries.SOUND_BONE_HIT.get(), volume, pitch);
+        } else {
+            play(level, p, ModRegistries.SOUND_FLESH_HIT.get(), volume * Math.min(1.0F, 0.5F + intensity * 0.25F), pitch);
+        }
         if (heavy) {
             play(level, p, ModRegistries.SOUND_HEAVY_HIT.get(), volume, 0.85F + random.nextFloat() * 0.15F);
         }

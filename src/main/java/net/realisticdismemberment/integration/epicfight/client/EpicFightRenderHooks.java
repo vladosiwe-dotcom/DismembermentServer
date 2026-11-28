@@ -94,7 +94,8 @@ public final class EpicFightRenderHooks {
     private static void hideAndCap(PrepareModelEvent event, SkinnedMesh mesh, HumanoidMesh humanoid, LivingEntity entity, BodyState state) {
         // a mesh limb is a single skinned part: it disappears as soon as any segment of it is cut off
         List<MeshPart> hide = new ArrayList<>();
-        if (state.isMissing(BodyPart.HEAD)) {
+        boolean headSeparating = net.realisticdismemberment.client.fx.DecapitationAnimations.progress(entity, event.getPartialTicks()) >= 0.0F;
+        if (state.isMissing(BodyPart.HEAD) && !headSeparating) {
             hide.add(humanoid.head);
             hide.add(humanoid.hat);
         }
@@ -139,7 +140,9 @@ public final class EpicFightRenderHooks {
         Pose pose = event.getEntityPatch().getAnimator().getPose(event.getPartialTicks());
         VertexConsumer flesh = event.getBuffer().getBuffer(RenderType.entityCutoutNoCull(LivingBodyRenderer.FLESH));
         int light = event.getPackedLight();
-        stump(event, armature, pose, flesh, light, state.isMissing(BodyPart.HEAD), "Head", 0.30F, 0.10F);
+        stump(event, armature, pose, flesh, light, state.isMissing(BodyPart.HEAD)
+                && net.realisticdismemberment.client.fx.DecapitationAnimations.progress(
+                (LivingEntity) event.getEntityPatch().getOriginal(), event.getPartialTicks()) < 0.0F, "Head", 0.30F, 0.10F);
         stump(event, armature, pose, flesh, light, state.isMissing(BodyPart.RIGHT_FOREARM), "Arm_R", 0.26F, 0.16F);
         stump(event, armature, pose, flesh, light, state.isMissing(BodyPart.LEFT_FOREARM), "Arm_L", 0.26F, 0.16F);
         stump(event, armature, pose, flesh, light, state.isMissing(BodyPart.RIGHT_LEG), "Thigh_R", 0.26F, 0.14F);

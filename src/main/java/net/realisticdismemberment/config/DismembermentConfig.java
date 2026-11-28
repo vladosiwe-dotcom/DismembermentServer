@@ -38,6 +38,14 @@ public final class DismembermentConfig {
     public static final ModConfigSpec.BooleanValue KILLING_BLOW_DISMEMBERMENT;
     public static final ModConfigSpec.DoubleValue KILLING_BLOW_CHANCE;
     public static final ModConfigSpec.BooleanValue CRAWLING_ENABLED;
+    public static final ModConfigSpec.DoubleValue ACCUMULATION_SEVER_BONUS;
+    public static final ModConfigSpec.DoubleValue LOW_HEALTH_DECAPITATION_BONUS;
+    public static final ModConfigSpec.IntValue DECAPITATION_SEPARATION_TICKS;
+    public static final ModConfigSpec.DoubleValue BOW_SEVER_MULTIPLIER;
+    public static final ModConfigSpec.DoubleValue CROSSBOW_SEVER_MULTIPLIER;
+    public static final ModConfigSpec.BooleanValue PENETRATE_UNSEVERED;
+    public static final ModConfigSpec.IntValue MAX_PENETRATIONS;
+    public static final ModConfigSpec.BooleanValue DEBUG_LOGGING;
     public static final ModConfigSpec.BooleanValue PART_PHYSICS;
     public static final ModConfigSpec.BooleanValue PROJECTILES_ENABLED;
     public static final ModConfigSpec.BooleanValue PENETRATION_ENABLED;
@@ -125,6 +133,16 @@ public final class DismembermentConfig {
                 .define("killingBlowDismemberment", true);
         KILLING_BLOW_CHANCE = b.comment("Chance of a killing-blow dismemberment at cutting efficiency 1 (scaled by the weapon).")
                 .defineInRange("killingBlowChance", 0.6, 0.0, 1.0);
+        ACCUMULATION_SEVER_BONUS = b.comment("Accumulated damage of a part raises the sever chance by up to this fraction (1.5x the part's health = full bonus).")
+                .defineInRange("accumulationSeverBonus", 0.3, 0.0, 2.0);
+        LOW_HEALTH_DECAPITATION_BONUS = b.comment("Low overall health of the creature raises the chance to cut the neck by up to this fraction.",
+                        "Only for the neck, and only as a modifier: it never decapitates on its own.")
+                .defineInRange("lowHealthDecapitationBonus", 0.5, 0.0, 2.0);
+        DECAPITATION_SEPARATION_TICKS = b.comment("Ticks between the decapitating blow and the head leaving the body (the head tilts off the neck meanwhile).",
+                        "0 separates instantly.")
+                .defineInRange("decapitationSeparationTicks", 6, 0, 20);
+        DEBUG_LOGGING = b.comment("Log every sever decision with all its factors (weapon, part, accumulation, health, chance).")
+                .define("debugLogging", false);
         b.pop();
 
         b.push("behaviour");
@@ -157,6 +175,11 @@ public final class DismembermentConfig {
                 .defineInRange("minimumSpeed", 0.6, 0.0, 10.0);
         PENETRATION_ENERGY_LOSS = b.comment("Scales the energy a projectile loses passing through a part (part penetration resistance).")
                 .defineInRange("energyLoss", 1.0, 0.0, 10.0);
+        PENETRATE_UNSEVERED = b.comment("A projectile with enough energy may pass through a limb without cutting it off (never through the skull).")
+                .define("penetrateUnsevered", true);
+        MAX_PENETRATIONS = b.comment("Maximum number of creatures one projectile may pass through.").defineInRange("maxPenetrations", 3, 0, 16);
+        BOW_SEVER_MULTIPLIER = b.comment("Sever chance multiplier for arrows shot from a bow.").defineInRange("bowSeverMultiplier", 1.0, 0.0, 5.0);
+        CROSSBOW_SEVER_MULTIPLIER = b.comment("Sever chance multiplier for bolts shot from a crossbow.").defineInRange("crossbowSeverMultiplier", 1.35, 0.0, 5.0);
         b.pop();
 
         b.push("creatures");

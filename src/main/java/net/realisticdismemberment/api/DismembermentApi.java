@@ -77,7 +77,8 @@ public final class DismembermentApi {
         net.realisticdismemberment.core.EffectDispatcher.send(entity, adapter, hit, outcome);
         net.realisticdismemberment.core.DismembermentCore.markDirty(entity, true);
         if (adapter.isVital(part) && net.realisticdismemberment.config.DismembermentConfig.HEAD_DESTRUCTION_KILLS.get()) {
-            net.realisticdismemberment.core.DismembermentCore.scheduleFatal(entity, cause);
+            net.realisticdismemberment.core.DismembermentCore.scheduleFatal(entity, cause,
+                    net.realisticdismemberment.core.Decapitation.isSeparating(entity));
         }
         return true;
     }

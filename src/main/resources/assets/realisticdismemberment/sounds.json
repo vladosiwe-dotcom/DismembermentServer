@@ -44,5 +44,36 @@
       "realisticdismemberment:part_land_1",
       "realisticdismemberment:part_land_2"
     ]
+  },
+  "decapitation": {
+    "subtitle": "subtitles.realisticdismemberment.decapitation",
+    "sounds": [
+      "realisticdismemberment:decapitation_0",
+      "realisticdismemberment:decapitation_1"
+    ]
+  },
+  "arrow_pierce": {
+    "subtitle": "subtitles.realisticdismemberment.arrow_pierce",
+    "sounds": [
+      "realisticdismemberment:arrow_pierce_0",
+      "realisticdismemberment:arrow_pierce_1",
+      "realisticdismemberment:arrow_pierce_2"
+    ]
+  },
+  "arrow_stuck": {
+    "subtitle": "subtitles.realisticdismemberment.arrow_stuck",
+    "sounds": [
+      "realisticdismemberment:arrow_stuck_0",
+      "realisticdismemberment:arrow_stuck_1",
+      "realisticdismemberment:arrow_stuck_2"
+    ]
+  },
+  "bone_hit": {
+    "subtitle": "subtitles.realisticdismemberment.bone_hit",
+    "sounds": [
+      "realisticdismemberment:bone_hit_0",
+      "realisticdismemberment:bone_hit_1",
+      "realisticdismemberment:bone_hit_2"
+    ]
   }
 }

@@ -43,23 +43,57 @@ public final class ProjectilePenetration {
         return 1.0F;
     }
 
-    /** Called from the damage pipeline (inside the projectile's hit) after a part was severed by it. */
-    static void afterSever(Entity projectile, LivingEntity target, PartStats severedPart, InjuryOutcome outcome) {
-        if (!DismembermentConfig.PENETRATION_ENABLED.get() || projectile.isRemoved()) {
+    /** How many creatures each projectile has passed through. */
+    private static final java.util.Map<Entity, Integer> PASSES = new java.util.WeakHashMap<>();
+
+    /**
+     * Called from the damage pipeline (inside the projectile's hit). Decides between passing through (cut limb or,
+     * with enough energy, intact limb or body; never the skull) and stopping in the creature, where an arrow stays
+     * stuck in the part it hit.
+     */
+    static void afterHit(Entity projectile, LivingEntity target, net.realisticdismemberment.bodypart.BodyPart part, PartStats stats,
+                         boolean severed, InjuryOutcome outcome) {
+        if (projectile.isRemoved()) {
             return;
+        }
+        if (tryPass(projectile, target, part, stats, severed, outcome)) {
+            return;
+        }
+        // stopped: arrows and bolts stay stuck where they hit (vanilla counts them; tridents fall off)
+        if (projectile instanceof AbstractArrow && !(projectile instanceof ThrownTrident) && !severed) {
+            var state = BodyStates.get(target);
+            if (!state.isMissing(part)) {
+                state.addStuck(part);
+            }
+        }
+    }
+
+    private static boolean tryPass(Entity projectile, LivingEntity target, net.realisticdismemberment.bodypart.BodyPart part, PartStats stats,
+                                   boolean severed, InjuryOutcome outcome) {
+        if (!DismembermentConfig.PENETRATION_ENABLED.get()) {
+            return false;
+        }
+        int passes = PASSES.getOrDefault(projectile, 0);
+        if (passes >= DismembermentConfig.MAX_PENETRATIONS.get()) {
+            return false;
+        }
+        if (!severed && (!DismembermentConfig.PENETRATE_UNSEVERED.get() || part == net.realisticdismemberment.bodypart.BodyPart.HEAD)) {
+            return false; // the skull stops projectiles
         }
         Vec3 velocity = projectile.getDeltaMovement();
         double speed = velocity.length();
-        double loss = severedPart.penetrationResistance() * DismembermentConfig.PENETRATION_ENERGY_LOSS.get() / mass(projectile);
+        double loss = stats.penetrationResistance() * DismembermentConfig.PENETRATION_ENERGY_LOSS.get() / mass(projectile);
+        if (!severed) {
+            loss *= 1.5; // going through an intact part costs more than through the cut
+        }
         double residual = speed - loss;
         if (residual < DismembermentConfig.PENETRATION_MIN_SPEED.get() || speed < 1.0E-4) {
-            return; // not enough energy: vanilla stops it (stuck, dropped or bounced as usual)
+            return false; // not enough energy: vanilla stops it (stuck, dropped or bounced as usual)
         }
         Vec3 newVelocity = velocity.scale(residual / speed);
         if (projectile instanceof ThrownTrident trident) {
             ignore(trident, target);
             TRIDENTS.add(new TridentRestore(trident, newVelocity));
-            outcome.penetrated = true;
         } else if (projectile instanceof AbstractArrow arrow) {
             byte original = arrow.getPierceLevel();
             arrow.setPierceLevel((byte) (original + 1));
@@ -67,8 +101,12 @@ public final class ProjectilePenetration {
             arrow.setDeltaMovement(newVelocity);
             arrow.hasImpulse = true;
             ARROWS.add(new ArrowRestore(arrow, original));
-            outcome.penetrated = true;
+        } else {
+            return false;
         }
+        PASSES.put(projectile, passes + 1);
+        outcome.penetrated = true;
+        return true;
     }
 
     private static void ignore(AbstractArrow projectile, LivingEntity target) {

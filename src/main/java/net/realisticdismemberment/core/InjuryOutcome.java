@@ -17,6 +17,10 @@ public final class InjuryOutcome {
     public boolean crushed;
     /** A projectile passed through the severed part and kept flying. */
     public boolean penetrated;
+    /** The neck was cut: the head separation sequence started. */
+    public boolean decapitation;
+    /** The hit was delivered by a projectile. */
+    public boolean projectile;
     public float partDamageRatio;
 
     public boolean changedFunction() {

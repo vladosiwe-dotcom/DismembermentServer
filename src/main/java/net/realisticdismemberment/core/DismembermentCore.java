@@ -43,7 +43,7 @@ public final class DismembermentCore {
     /** One located hit waiting for its damage to be applied; bound to the exact damage source object. */
     private record PendingHit(HitInfo hit, CreatureAdapter adapter, long gameTime, @Nullable Entity projectile, DamageSource source) {}
 
-    private record PendingFatal(LivingEntity target, @Nullable Entity attacker) {}
+    private record PendingFatal(LivingEntity target, @Nullable Entity attacker, boolean held) {}
 
     private static final Map<LivingEntity, PendingHit> PENDING = new WeakHashMap<>();
     private static final List<PendingFatal> FATAL_QUEUE = new ArrayList<>();
@@ -116,7 +116,23 @@ public final class DismembermentCore {
 
     /** Kills the creature at the end of the tick (outside the damage call that caused the injury). */
     public static void scheduleFatal(LivingEntity target, @Nullable Entity attacker) {
-        FATAL_QUEUE.add(new PendingFatal(target, attacker));
+        scheduleFatal(target, attacker, false);
+    }
+
+    /** @param held true to wait for {@link #releaseFatal} (the end of a decapitation sequence) */
+    public static void scheduleFatal(LivingEntity target, @Nullable Entity attacker, boolean held) {
+        FATAL_QUEUE.removeIf(f -> f.target() == target);
+        FATAL_QUEUE.add(new PendingFatal(target, attacker, held));
+    }
+
+    /** The decapitation sequence finished: a held fatal injury may now take effect. */
+    public static void releaseFatal(LivingEntity target) {
+        for (int i = 0; i < FATAL_QUEUE.size(); i++) {
+            PendingFatal fatal = FATAL_QUEUE.get(i);
+            if (fatal.target() == target && fatal.held()) {
+                FATAL_QUEUE.set(i, new PendingFatal(target, fatal.attacker(), false));
+            }
+        }
     }
 
     public static void markDirty(LivingEntity entity, boolean urgent) {
@@ -126,8 +142,17 @@ public final class DismembermentCore {
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         if (!FATAL_QUEUE.isEmpty()) {
-            List<PendingFatal> queue = new ArrayList<>(FATAL_QUEUE);
-            FATAL_QUEUE.clear();
+            List<PendingFatal> queue = new ArrayList<>();
+            FATAL_QUEUE.removeIf(f -> {
+                if (f.target().isRemoved()) {
+                    return true;
+                }
+                if (!f.held()) {
+                    queue.add(f);
+                    return true;
+                }
+                return false;
+            });
             for (PendingFatal fatal : queue) {
                 LivingEntity target = fatal.target();
                 if (target.isAlive() && !target.isDeadOrDying()) {
@@ -181,6 +206,11 @@ public final class DismembermentCore {
         BodyState state = BodyStates.peek(living);
         if (state == null || state.isPristine() || !living.isAlive()) {
             return;
+        }
+        // stuck arrows fall out over time (vanilla lowers the arrow count): follow it
+        if (state.totalStuck() > living.getArrowCount()) {
+            state.trimStuck(living.getArrowCount());
+            markDirty(living, true);
         }
         double regen = DismembermentConfig.PART_REGEN_PER_SECOND.get();
         if (regen > 0.0) {

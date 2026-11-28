@@ -15,7 +15,7 @@ import net.realisticdismemberment.config.DismembermentConfig;
  * All traffic is server to client. Clients never send damage or body state, so they cannot forge injuries.
  */
 public final class ModNetwork {
-    private static final String VERSION = "2";
+    private static final String VERSION = "3";
 
     private ModNetwork() {}
 

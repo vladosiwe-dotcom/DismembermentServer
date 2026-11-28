@@ -20,11 +20,20 @@ public class DismembermentLayer<T extends LivingEntity, M extends EntityModel<T>
     @Override
     public void render(PoseStack poseStack, MultiBufferSource buffers, int light, T entity, float limbSwing, float limbSwingAmount,
                        float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
-        LimbRenderPlan plan = LivingBodyRenderer.plan(entity);
-        if (plan == null || entity.isInvisible()) {
+        if (entity.isInvisible()) {
             return;
         }
+        LimbRenderPlan plan = LivingBodyRenderer.plan(entity);
         int overlay = LivingEntityRenderer.getOverlayCoords(entity, 0.0F);
-        LivingBodyRenderer.drawPlan(entity, this.getParentModel(), plan, this.getTextureLocation(entity), poseStack, buffers, light, overlay);
+        if (plan != null) {
+            LivingBodyRenderer.drawPlan(entity, this.getParentModel(), plan, this.getTextureLocation(entity), poseStack, buffers, light, overlay);
+        }
+        var state = net.realisticdismemberment.core.BodyStates.peek(entity);
+        if (state != null && state.totalStuck() > 0) {
+            var resolved = ClientModelMappings.resolve(this.getParentModel());
+            if (resolved != null) {
+                StuckProjectileRenderer.render(entity, this.getParentModel(), state, resolved, plan, poseStack, buffers, light, overlay);
+            }
+        }
     }
 }

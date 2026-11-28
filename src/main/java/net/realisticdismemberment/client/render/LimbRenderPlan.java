@@ -54,6 +54,12 @@ public final class LimbRenderPlan {
 
     @Nullable
     public static LimbRenderPlan build(ClientModelMappings.ResolvedModel model, BodyState state, boolean hideSevered, boolean overlays) {
+        return build(model, state, hideSevered, overlays, false);
+    }
+
+    /** @param headSeparating the neck is cut but the head is still on its way off: keep drawing it */
+    public static LimbRenderPlan build(ClientModelMappings.ResolvedModel model, BodyState state, boolean hideSevered, boolean overlays,
+                                       boolean headSeparating) {
         ModelMapping mapping = model.mapping();
         if (mapping == null) {
             return null;
@@ -63,7 +69,7 @@ public final class LimbRenderPlan {
             Map<String, Map<Integer, List<float[]>>> removed = new HashMap<>();
             java.util.Set<String> removedWithChildren = new java.util.HashSet<>();
             for (BodyPart part : BodyPart.values()) {
-                if (!state.isSevered(part)) {
+                if (!state.isSevered(part) || (headSeparating && (part == BodyPart.HEAD || part == BodyPart.NECK))) {
                     continue;
                 }
                 boolean cutHere = part.parent() == null || !state.isSevered(part.parent());
@@ -78,7 +84,7 @@ public final class LimbRenderPlan {
                             .add(new float[]{from, segment.to()});
                 }
             }
-            plan.neckWound = state.isSevered(BodyPart.NECK);
+            plan.neckWound = state.isSevered(BodyPart.NECK) && !headSeparating;
             for (Map.Entry<String, Map<Integer, List<float[]>>> e : removed.entrySet()) {
                 ModelPart part = model.part(e.getKey());
                 if (part == null) {

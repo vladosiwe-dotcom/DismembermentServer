@@ -108,7 +108,8 @@ public final class DamageProcessor {
                 outcome.broken.add(part);
             }
             // 3. can this blow take it off?  4. separation
-            if (critical && maySever && adapter.canSever(target, part) && rollSever(target, hit, type, cutting, stats, blowRatio, before)) {
+            if (critical && maySever && adapter.canSever(target, part)
+                    && SeverFormula.roll(target, part, hit, type, cutting, stats, blowRatio, before, state.accumulatedDamage(part) / partMax, projectile)) {
                 sever(target, adapter, state, part, hit, frame, outcome);
             }
         }
@@ -122,8 +123,10 @@ public final class DamageProcessor {
         if (mayDismember && isFatal(adapter, anatomy, state)) {
             outcome.fatal = true;
         }
-        if (projectile != null && !outcome.severed.isEmpty()) {
-            ProjectilePenetration.afterSever(projectile, target, anatomy.statsOrDefault(outcome.severed.iterator().next()), outcome);
+        if (projectile != null) {
+            outcome.projectile = true;
+            BodyPart struck = outcome.severed.isEmpty() ? hit.part() : outcome.severed.iterator().next();
+            ProjectilePenetration.afterHit(projectile, target, struck, anatomy.statsOrDefault(struck), !outcome.severed.isEmpty(), outcome);
         }
 
         if (!outcome.isEmpty()) {
@@ -136,33 +139,11 @@ public final class DamageProcessor {
             EffectDispatcher.send(target, adapter, hit, outcome);
             DismembermentCore.markDirty(target, true);
             if (outcome.fatal && !target.isDeadOrDying()) {
-                DismembermentCore.scheduleFatal(target, hit.attacker());
+                // after a decapitation the creature dies once its head has left the body
+                DismembermentCore.scheduleFatal(target, hit.attacker(), Decapitation.isSeparating(target));
             }
         }
         return outcome;
-    }
-
-    /**
-     * Whether a critically damaged part comes off with this blow. Needs a heavy enough blow (a share of the part's
-     * health in one hit), then a chance that grows with the cutting efficiency of the weapon, the force of the blow
-     * and the part's state, and shrinks with the part's sever resistance. Blunt blows practically never cut.
-     */
-    private static boolean rollSever(LivingEntity target, HitInfo hit, AttackType type, float cutting, PartStats stats, float blowRatio, PartCondition before) {
-        if (blowRatio < DismembermentConfig.SEVER_THRESHOLD.get()) {
-            return false;
-        }
-        float weaponFactor = switch (type) {
-            case SLASH -> 0.8F * Mth.clamp(cutting, 0.0F, 2.0F);
-            case PIERCE -> 0.1F * (1.0F + 2.0F * cutting);
-            case BLUNT -> 0.03F;
-            default -> type.severFactor() * 0.8F;
-        };
-        float forceFactor = Mth.clamp(0.75F + 0.25F * hit.force(), 0.75F, 1.5F);
-        // an already broken limb hangs by a thread: somewhat easier to take off
-        float brokenBonus = before == PartCondition.BROKEN ? 1.2F : 1.0F;
-        // never a certainty, whatever the weapon
-        double chance = Math.min(MAX_SEVER_CHANCE, DismembermentConfig.SEVER_CHANCE.get() * weaponFactor * forceFactor * brokenBonus / stats.severResistance());
-        return target.getRandom().nextFloat() < chance;
     }
 
     private static void killingBlow(LivingEntity target, CreatureAdapter adapter, AnatomyProfile anatomy, BodyState state, HitInfo hit,
@@ -219,9 +200,21 @@ public final class DamageProcessor {
         }
         state.sever(part);
         outcome.severed.add(part);
+        // projectiles stuck in the lost part leave with it
+        int lost = 0;
+        for (BodyPart p : part.withDescendants()) {
+            lost += state.clearStuck(p);
+        }
+        if (lost > 0) {
+            target.setArrowCount(Math.max(0, target.getArrowCount() - lost));
+        }
         dropHeldItems(target, part);
 
-        if (DismembermentConfig.SPAWN_DETACHED_PARTS.get() && !pieceSegments.isEmpty()) {
+        if (part == BodyPart.NECK && Decapitation.separationTicks() > 0) {
+            // the head leaves the body a moment later, after it visibly tilts off the neck
+            Decapitation.begin(target, adapter, pieceSegments, hit);
+            outcome.decapitation = true;
+        } else if (DismembermentConfig.SPAWN_DETACHED_PARTS.get() && !pieceSegments.isEmpty()) {
             Vec3 origin = frame.zoneCenter(part == BodyPart.NECK ? BodyPart.HEAD : part);
             DetachedPartEntity.spawn(target, adapter, part, pieceSegments, origin, hit);
         }

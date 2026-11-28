@@ -62,4 +62,9 @@ save('sever', [mix(noise(0.35, 0.5, 0.05, 0.0005) * 0.7, squelch(0.45), crackle(
 save('bone_break', [mix(crackle(0.25, 10 + 3 * i, 0.05), thump(120, 0.2, 0.03) * 0.3) for i in range(3)])
 save('splatter', [mix(squelch(0.5 + 0.1 * i), noise(0.5, 0.2, 0.12) * 0.4) for i in range(2)])
 save('part_land', [mix(thump(60 + 10 * i, 0.25, 0.05), squelch(0.2) * 0.4) for i in range(3)])
+# 0.4.0: decapitation (heavy wet chop, crack of the spine, spurt), projectile through flesh, projectile lodging, dry bone knock
+save('decapitation', [mix(thump(55 + 6 * i, 0.5, 0.12), crackle(0.35, 9 + i, 0.07) * 0.8, squelch(0.7) * 0.9, noise(0.7, 0.18, 0.2) * 0.4) for i in range(2)])
+save('arrow_pierce', [mix(noise(0.3, 0.6, 0.04, 0.0005) * 0.6, squelch(0.25) * 0.6, thump(140 + 20 * i, 0.15, 0.02) * 0.4) for i in range(3)])
+save('arrow_stuck', [mix(thump(180 + 25 * i, 0.18, 0.025), noise(0.12, 0.4, 0.015) * 0.5) for i in range(3)])
+save('bone_hit', [mix(crackle(0.12, 4 + i, 0.03), thump(260 + 40 * i, 0.12, 0.015) * 0.6) for i in range(3)])
 print('sounds ok')

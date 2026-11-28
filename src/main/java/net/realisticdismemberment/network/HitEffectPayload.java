@@ -16,6 +16,14 @@ public record HitEffectPayload(int entityId, int part, Vec3 point, Vec3 directio
     public static final int FLAG_BROKEN = 2;
     public static final int FLAG_FATAL = 4;
     public static final int FLAG_HEAVY = 8;
+    /** The neck was cut: start the head separation animation. */
+    public static final int FLAG_DECAPITATION = 16;
+    /** Delivered by a projectile. */
+    public static final int FLAG_PROJECTILE = 32;
+    /** The projectile passed through and kept flying. */
+    public static final int FLAG_PENETRATED = 64;
+    /** The head has just left the body (end of the decapitation sequence). */
+    public static final int FLAG_SEPARATED = 128;
 
     public static final Type<HitEffectPayload> TYPE = new Type<>(RealisticDismemberment.id("hit_effect"));
     public static final StreamCodec<ByteBuf, HitEffectPayload> STREAM_CODEC = new StreamCodec<>() {
@@ -28,7 +36,7 @@ public record HitEffectPayload(int entityId, int part, Vec3 point, Vec3 directio
             int type = buf.readByte();
             int blood = buf.readByte();
             float intensity = buf.readFloat();
-            int flags = buf.readByte();
+            int flags = buf.readUnsignedByte();
             return new HitEffectPayload(id, part, point, dir, type, blood, intensity, flags);
         }
 

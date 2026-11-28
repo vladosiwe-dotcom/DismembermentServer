@@ -32,6 +32,13 @@ public final class ClientPacketHandler {
     }
 
     public static void onHitEffect(HitEffectPayload payload) {
+        if (payload.has(HitEffectPayload.FLAG_DECAPITATION)) {
+            net.realisticdismemberment.client.fx.DecapitationAnimations.start(payload.entityId(), payload.direction(),
+                    net.realisticdismemberment.core.Decapitation.separationTicks());
+        }
+        if (payload.has(HitEffectPayload.FLAG_SEPARATED)) {
+            net.realisticdismemberment.client.fx.DecapitationAnimations.separated(payload.entityId());
+        }
         BloodEffects.onHit(payload);
     }
 }

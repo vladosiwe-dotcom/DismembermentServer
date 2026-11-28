@@ -38,13 +38,23 @@ public final class BodyState {
                 }
                 return List.of(boxed);
             }),
-            Codec.STRING.optionalFieldOf("profile", "").forGetter(s -> s.profile)
+            Codec.STRING.optionalFieldOf("profile", "").forGetter(s -> s.profile),
+            Codec.INT.listOf().optionalFieldOf("stuck", List.of()).forGetter(s -> {
+                Integer[] boxed = new Integer[s.stuck.length];
+                for (int i = 0; i < boxed.length; i++) {
+                    boxed[i] = (int) s.stuck[i];
+                }
+                return List.of(boxed);
+            })
     ).apply(instance, BodyState::fromLists));
 
     private final float[] health = new float[BodyPart.count()];
     private final int[] condition = new int[BodyPart.count()];
     /** Total part damage (health points) ever taken by each part; never reduced by healing. Server only. */
     private final float[] accumulated = new float[BodyPart.count()];
+    /** Projectiles stuck in each part (rendered where they actually hit). */
+    private final byte[] stuck = new byte[BodyPart.count()];
+    public static final int MAX_STUCK_PER_PART = 8;
     /** Id of the anatomy profile the state was built with (saved so reloads keep the same profile). */
     private String profile = "";
     /** Incremented on every change; lets the client renderer and the network layer skip redundant work. */
@@ -54,8 +64,12 @@ public final class BodyState {
         Arrays.fill(this.health, 1.0F);
     }
 
-    private static BodyState fromLists(List<Float> health, List<Integer> condition, int revision, List<Float> accumulated, String profile) {
+    private static BodyState fromLists(List<Float> health, List<Integer> condition, int revision, List<Float> accumulated, String profile,
+                                       List<Integer> stuck) {
         BodyState state = new BodyState();
+        for (int i = 0; i < Math.min(stuck.size(), state.stuck.length); i++) {
+            state.stuck[i] = (byte) Mth.clamp(stuck.get(i), 0, MAX_STUCK_PER_PART);
+        }
         for (int i = 0; i < Math.min(accumulated.size(), state.accumulated.length); i++) {
             state.accumulated[i] = Math.max(0.0F, accumulated.get(i));
         }
@@ -76,6 +90,51 @@ public final class BodyState {
 
     public PartCondition condition(BodyPart part) {
         return PartCondition.byIndex(this.condition[part.ordinal()]);
+    }
+
+    public int stuck(BodyPart part) {
+        return this.stuck[part.ordinal()];
+    }
+
+    public int totalStuck() {
+        int total = 0;
+        for (byte b : this.stuck) {
+            total += b;
+        }
+        return total;
+    }
+
+    public void addStuck(BodyPart part) {
+        int i = part.ordinal();
+        if (this.stuck[i] < MAX_STUCK_PER_PART) {
+            this.stuck[i]++;
+            this.revision++;
+        }
+    }
+
+    /** Removes the stuck projectiles of a part; returns how many there were. */
+    public int clearStuck(BodyPart part) {
+        int i = part.ordinal();
+        int had = this.stuck[i];
+        if (had > 0) {
+            this.stuck[i] = 0;
+            this.revision++;
+        }
+        return had;
+    }
+
+    /** Removes stuck projectiles (most loaded parts first) until at most {@code max} remain. */
+    public void trimStuck(int max) {
+        while (this.totalStuck() > Math.max(0, max)) {
+            int best = 0;
+            for (int i = 1; i < this.stuck.length; i++) {
+                if (this.stuck[i] > this.stuck[best]) {
+                    best = i;
+                }
+            }
+            this.stuck[best]--;
+            this.revision++;
+        }
     }
 
     public float accumulatedDamage(BodyPart part) {
@@ -120,7 +179,7 @@ public final class BodyState {
 
     public boolean isPristine() {
         for (int i = 0; i < this.health.length; i++) {
-            if (this.health[i] < 1.0F || this.condition[i] != 0) {
+            if (this.health[i] < 1.0F || this.condition[i] != 0 || this.stuck[i] != 0) {
                 return false;
             }
         }
@@ -194,6 +253,7 @@ public final class BodyState {
         Arrays.fill(this.health, 1.0F);
         Arrays.fill(this.condition, 0);
         Arrays.fill(this.accumulated, 0.0F);
+        Arrays.fill(this.stuck, (byte) 0);
         this.revision++;
     }
 
@@ -205,26 +265,29 @@ public final class BodyState {
         System.arraycopy(other.health, 0, this.health, 0, this.health.length);
         System.arraycopy(other.condition, 0, this.condition, 0, this.condition.length);
         System.arraycopy(other.accumulated, 0, this.accumulated, 0, this.accumulated.length);
+        System.arraycopy(other.stuck, 0, this.stuck, 0, this.stuck.length);
         this.profile = other.profile;
         this.revision++;
     }
 
-    // ---- compact network form: one byte health (0..255) + one byte condition per part ----
+    // ---- compact network form: health (0..255), condition and stuck projectiles, one byte each per part ----
 
     public byte[] encode() {
-        byte[] data = new byte[BodyPart.count() * 2];
+        byte[] data = new byte[BodyPart.count() * 3];
         for (int i = 0; i < BodyPart.count(); i++) {
-            data[i * 2] = (byte) Math.round(this.health[i] * 255.0F);
-            data[i * 2 + 1] = (byte) this.condition[i];
+            data[i * 3] = (byte) Math.round(this.health[i] * 255.0F);
+            data[i * 3 + 1] = (byte) this.condition[i];
+            data[i * 3 + 2] = this.stuck[i];
         }
         return data;
     }
 
     public void decode(byte[] data) {
-        int parts = Math.min(BodyPart.count(), data.length / 2);
+        int parts = Math.min(BodyPart.count(), data.length / 3);
         for (int i = 0; i < parts; i++) {
-            this.health[i] = (data[i * 2] & 0xFF) / 255.0F;
-            this.condition[i] = Mth.clamp(data[i * 2 + 1], 0, PartCondition.values().length - 1);
+            this.health[i] = (data[i * 3] & 0xFF) / 255.0F;
+            this.condition[i] = Mth.clamp(data[i * 3 + 1], 0, PartCondition.values().length - 1);
+            this.stuck[i] = (byte) Mth.clamp(data[i * 3 + 2], 0, MAX_STUCK_PER_PART);
         }
         this.revision++;
     }
