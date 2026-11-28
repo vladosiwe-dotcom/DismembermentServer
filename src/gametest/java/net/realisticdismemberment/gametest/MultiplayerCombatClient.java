@@ -28,6 +28,8 @@ public final class MultiplayerCombatClient {
     private static BodyPart aim;
     private static AttackDirection direction;
     private static int step = -1;
+    private static int efStep = -1;
+    private static int efClicks;
 
     private MultiplayerCombatClient() {}
 
@@ -38,7 +40,21 @@ public final class MultiplayerCombatClient {
         }
         String text = event.getMessage().getString();
         Minecraft mc = Minecraft.getInstance();
-        if (text.contains("RD_DIR ")) {
+        if (text.contains("RD_EFHIT ")) {
+            String[] parts = text.substring(text.indexOf("RD_EFHIT ")).split(" ");
+            aim = BodyPart.valueOf(parts[1]);
+            efClicks = Integer.parseInt(parts[2]);
+            efStep = 0;
+            RealisticDismemberment.LOGGER.info("MP-CLIENT {} attacks with Epic Fight aiming at {}", mc.getUser().getName(), aim);
+        } else if (text.contains("RD_FORGE_AIM")) {
+            Zombie zombie = target(mc);
+            if (zombie != null) {
+                // the player looks at the zombie's legs but claims its head, then claims an arm that is already cut off
+                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new net.realisticdismemberment.combat.aim.AimPayload(zombie.getId(), BodyPart.HEAD.ordinal()));
+                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new net.realisticdismemberment.combat.aim.AimPayload(zombie.getId(), BodyPart.LEFT_FOREARM.ordinal()));
+                RealisticDismemberment.LOGGER.info("MP-CLIENT {} sent forged aim reports", mc.getUser().getName());
+            }
+        } else if (text.contains("RD_DIR ")) {
             String[] parts = text.substring(text.indexOf("RD_DIR ")).split(" ");
             aim = BodyPart.valueOf(parts[1]);
             direction = AttackDirection.valueOf(parts[2]);
@@ -64,9 +80,32 @@ public final class MultiplayerCombatClient {
         return mc.level.getEntitiesOfClass(Zombie.class, mc.player.getBoundingBox().inflate(8)).stream().findFirst().orElse(null);
     }
 
+    private static void aimAt(Minecraft mc) {
+        LivingEntity zombie = target(mc);
+        if (zombie != null) {
+            var point = CombatInputCheck.AimTargets.zone(zombie, aim);
+            float[] rotation = AimFrame.rotation(point.subtract(mc.player.getEyePosition()));
+            mc.player.setYRot(rotation[0]);
+            mc.player.setXRot(rotation[1]);
+        }
+    }
+
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Pre event) {
         Minecraft mc = Minecraft.getInstance();
+        if (ENABLED && efStep >= 0 && mc.player != null) {
+            // Epic Fight battle mode: aim, then a real click on the attack key (Epic Fight plays its own attack)
+            efStep++;
+            if (efStep % 14 == 2) {
+                aimAt(mc);
+            }
+            if (efStep % 14 == 5) {
+                KeyMapping.click(mc.options.keyAttack.getKey());
+            }
+            if (efStep > efClicks * 14) {
+                efStep = -1;
+            }
+        }
         if (!ENABLED || step < 0 || mc.player == null) {
             return;
         }

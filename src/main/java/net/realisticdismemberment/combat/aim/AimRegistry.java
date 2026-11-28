@@ -32,7 +32,9 @@ public final class AimRegistry {
     public record DesiredAim(int targetId, BodyPart part, long gameTime) {}
 
     private static final Map<Player, DesiredAim> AIMS = new WeakHashMap<>();
-    private static final Map<Player, Long> LAST_PACKET = new WeakHashMap<>();
+    private static final Map<Player, long[]> LAST_PACKET = new WeakHashMap<>();
+    /** More reports than this in one tick are refused (flooding); a periodic report and a click report may coincide. */
+    public static final int MAX_REPORTS_PER_TICK = 3;
     private static final Map<Player, Integer> REFUSED = new WeakHashMap<>();
     private static final Map<Player, String> LAST_REFUSAL = new WeakHashMap<>();
 
@@ -46,11 +48,14 @@ public final class AimRegistry {
     @Nullable
     public static String receive(Player player, AimPayload payload) {
         long now = player.level().getGameTime();
-        Long last = LAST_PACKET.get(player);
-        if (last != null && last == now) {
-            return refuse(player, "more than one aim report in a tick");
+        long[] last = LAST_PACKET.computeIfAbsent(player, p -> new long[] {-1, 0});
+        if (last[0] != now) {
+            last[0] = now;
+            last[1] = 0;
         }
-        LAST_PACKET.put(player, now);
+        if (++last[1] > MAX_REPORTS_PER_TICK) {
+            return refuse(player, "too many aim reports in a tick");
+        }
         if (payload.targetId() < 0) {
             AIMS.remove(player);
             return null;
