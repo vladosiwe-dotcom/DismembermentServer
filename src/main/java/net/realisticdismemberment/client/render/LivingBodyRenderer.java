@@ -81,6 +81,9 @@ public final class LivingBodyRenderer {
             return;
         }
         if (externalAnimator != null && externalAnimator.test(model)) {
+            if (DEBUG_EXTERNAL && debugLines++ < 400) {
+                net.realisticdismemberment.RealisticDismemberment.LOGGER.info("[external animation] defer {}", entity);
+            }
             deferred = new Deferred(entity, model, partialTick);
             return;
         }
@@ -88,8 +91,15 @@ public final class LivingBodyRenderer {
     }
 
     /** The external animation of {@code entity}'s model has finished: now hide parts and adjust the pose. */
+    private static boolean DEBUG_EXTERNAL = Boolean.getBoolean("realisticdismemberment.debugExternalAnimation");
+    private static int debugLines;
+
     public static void afterExternalAnimation(Object animatedEntity) {
         Deferred d = deferred;
+        if (DEBUG_EXTERNAL && debugLines++ < 400) {
+            net.realisticdismemberment.RealisticDismemberment.LOGGER.info("[external animation] end for {} deferred {} same {}",
+                    animatedEntity, d == null ? null : d.entity(), d != null && d.entity() == animatedEntity);
+        }
         if (d == null || d.entity() != animatedEntity) {
             return;
         }

@@ -54,6 +54,7 @@ neoForge {
             gameDirectory = project.file('run-visual')
             programArguments.addAll('--quickPlaySingleplayer', 'visualcheck', '--width', '1280', '--height', '720')
             systemProperty 'realisticdismemberment.visualcheck', project.findProperty('visualMode') ?: 'scene'
+            systemProperty 'realisticdismemberment.debugExternalAnimation', project.findProperty('debugExternal') ?: 'false'
         }
         // dedicated server + two clients: see README (multiplayer check)
         mpServer {
