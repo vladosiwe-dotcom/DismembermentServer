@@ -59,7 +59,42 @@ public final class VisualCheck {
         return steps;
     }
 
-    private static final List<Step> SCRIPT = GALLERY ? gallery() : List.of(
+    private static final boolean CORE = "core".equals(System.getProperty("realisticdismemberment.visualcheck"));
+
+    private static String arrow(double x, double y, double z, double vx, double vz) {
+        return "summon arrow " + x + " " + y + " " + z + " {NoGravity:1b,Motion:[" + vx + "d,0d," + vz + "d]}";
+    }
+
+    /** Stuck arrows on tough zombies, then a decapitation whose separation is slowed down so it can be photographed. */
+    private static List<Step> core() {
+        String tough = ",attributes:[{id:\"minecraft:generic.max_health\",base:500.0d},{id:\"minecraft:generic.knockback_resistance\",base:1.0d}],Health:500f";
+        List<Step> steps = new java.util.ArrayList<>();
+        steps.add(new Step(40, List.of("gamerule doDaylightCycle false", "gamerule doMobSpawning false", "gamerule doWeatherCycle false",
+                "time set midnight", "weather clear 100000", "effect give @s night_vision infinite 0 true", "kill @e[type=!player]",
+                "tp @s 0.5 -59 1.0 0 12"), null));
+        steps.add(new Step(60, List.of(
+                "summon zombie -2.0 -60 5.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f],Tags:[\"c1\"]" + tough + "}",
+                "summon zombie 0.5 -60 5.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f],Tags:[\"c2\"]" + tough + "}",
+                "summon zombie 3.0 -60 5.5 {NoAI:1b,Silent:1b,Rotation:[180f,0f],Tags:[\"c3\"]}"), null));
+        // zombie 1: torso twice, head, right thigh (from the front, slow enough to lodge)
+        steps.add(new Step(70, List.of(arrow(-2.15, -59.1, 3.0, 0, 0.9), arrow(-1.8, -58.95, 3.0, 0, 0.9),
+                arrow(-2.0, -58.25, 3.0, 0, 0.9), arrow(-1.85, -59.55, 3.0, 0, 0.9)), null));
+        // zombie 2: its outstretched left arm, from the side
+        steps.add(new Step(72, List.of(arrow(-0.9, -58.7, 4.95, 0.9, 0)), null));
+        steps.add(new Step(110, List.of("dismemberment status @e[tag=c1,limit=1]", "dismemberment status @e[tag=c2,limit=1]"), "core_stuck_arrows.png"));
+        steps.add(new Step(115, List.of("tp @s -0.6 -59 3.2 -30 18"), null));
+        steps.add(new Step(140, List.of(), "core_stuck_close.png"));
+        steps.add(new Step(145, List.of("tp @s 3.0 -59 3.0 0 15"), null));
+        steps.add(new Step(170, List.of("dismemberment sever @e[tag=c3,limit=1] neck"), null));
+        steps.add(new Step(175, List.of(), "core_decap_1.png"));
+        steps.add(new Step(181, List.of(), "core_decap_2.png"));
+        steps.add(new Step(187, List.of(), "core_decap_3.png"));
+        steps.add(new Step(200, List.of(), "core_decap_4.png"));
+        steps.add(new Step(240, List.of(), "core_decap_5.png"));
+        return steps;
+    }
+
+    private static final List<Step> SCRIPT = GALLERY ? gallery() : CORE ? core() : List.of(
             new Step(40, List.of(
                     "gamerule doDaylightCycle false", "gamerule doMobSpawning false", "gamerule doWeatherCycle false",
                     "time set noon", "weather rain", "kill @e[type=!player]", "tp @s 0.5 -60 0.5 0 12"), null),
@@ -133,6 +168,10 @@ public final class VisualCheck {
         ticks++;
         if (ticks == 30) {
             auditMappings(mc);
+            if (CORE) {
+                // test harness only: slow the separation so frames between the blow and the head leaving can be captured
+                net.realisticdismemberment.config.DismembermentConfig.DECAPITATION_SEPARATION_TICKS.set(20);
+            }
         }
         for (Step step : SCRIPT) {
             if (step.tick() == ticks) {
