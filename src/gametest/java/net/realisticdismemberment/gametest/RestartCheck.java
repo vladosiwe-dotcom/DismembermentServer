@@ -85,7 +85,7 @@ public final class RestartCheck {
                 server.halt(false);
             }
         } else {
-            if (ticks == 60) {
+            if (ticks == 20) {
                 int found = 0;
                 for (Zombie z : level.getEntitiesOfClass(Zombie.class, player.getBoundingBox().inflate(64))) {
                     found++;
@@ -105,6 +105,8 @@ public final class RestartCheck {
         zombie.moveTo(x, y, z, 0.0F, 0.0F);
         zombie.setNoAi(true);
         zombie.setPersistenceRequired();
+        // a helmet so that daylight does not burn the zombies between the two runs
+        zombie.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.LEATHER_HELMET));
         zombie.addTag(tag);
         level.addFreshEntity(zombie);
         return zombie;
