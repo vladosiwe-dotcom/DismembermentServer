@@ -32,8 +32,8 @@ import org.jetbrains.annotations.Nullable;
  * Blocking, parrying and stamina, server side (the mod's own combat; off when Epic Fight is installed).
  * <ul>
  * <li>A defender holding a weapon raises its guard (players: the use key; mobs: {@link MobGuard}). The guard covers a
- * cone around where it looks ({@code blockAngle}): a melee blow whose contact point (the blade contact of a
- * directional attack, else the attacker's striking height) lies in that cone is guarded.</li>
+ * horizontal cone around where its head faces ({@code blockAngle}): a melee blow from an attacker inside that cone is
+ * guarded, one from the side or behind is not.</li>
  * <li><b>Parry</b>: the guard was raised at most {@code parryWindowMs} before the blow lands. The blow is cancelled,
  * the attacker is staggered and its swing stops, the defender gets a riposte (its next attack winds up twice as
  * fast).</li>

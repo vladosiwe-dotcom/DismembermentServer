@@ -95,7 +95,7 @@ public final class WeaponAnimationController {
             if (ClientGuard.isBlocking(mc.player)) {
                 // guard: the blade held across the view, a little raised, edge towards the enemy
                 event.setCanceled(true);
-                drawBlade(event, mc, new Vector3f(-1.0F, 0.35F, -0.25F).normalize(), new Vector3f(0.28F, -0.32F, -0.62F));
+                drawBlade(event, mc, new Vector3f(-1.0F, 0.4F, -0.3F).normalize(), new Vector3f(0.36F, -0.4F, -0.72F));
             }
             return;
         }

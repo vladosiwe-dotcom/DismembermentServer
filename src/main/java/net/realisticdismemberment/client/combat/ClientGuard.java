@@ -56,8 +56,8 @@ public final class ClientGuard {
         if (!event.isUseItem() || event.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND || !guardItem(mc)) {
             return;
         }
-        if (mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK) {
-            return; // using the item on a block (an axe stripping a log) stays vanilla
+        if (mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK && mc.player.getMainHandItem().getItem() instanceof net.minecraft.world.item.DiggerItem) {
+            return; // using a tool on a block (an axe stripping a log) stays vanilla
         }
         event.setCanceled(true);
         event.setSwingHand(false);
@@ -68,7 +68,9 @@ public final class ClientGuard {
         if (mc.player == null || mc.getConnection() == null) {
             return;
         }
-        boolean blockLooked = mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK;
+        // looking at a block only matters for tools that do something to it (an axe strips a log); a sword guards anyway
+        boolean blockLooked = mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK
+                && mc.player.getMainHandItem().getItem() instanceof net.minecraft.world.item.DiggerItem;
         boolean want = guardItem(mc) && mc.screen == null && mc.options.keyUse.isDown() && !blockLooked
                 && (STATES.getOrDefault(mc.player.getId(), new Remote(0, 255)).flags() & GuardSyncPayload.BROKEN) == 0;
         if (want && ClientAttackController.windingUp()) {

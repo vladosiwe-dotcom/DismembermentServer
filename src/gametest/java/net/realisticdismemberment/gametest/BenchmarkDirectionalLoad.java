@@ -82,6 +82,8 @@ public final class BenchmarkDirectionalLoad {
                 player.setYRot(r[0]);
                 player.setXRot(r[1]);
                 CURRENT[i] = ids++;
+                // the same non-stop load as in 0.5.0: stamina would make the attackers pause (0.6.0)
+                net.realisticdismemberment.combat.guard.Guard.setStamina(player, 1000.0F);
                 ServerAttackController.start(player, new AttackStartPayload(CURRENT[i]));
             } else if (TIMER[i] == 0) {
                 float[] local = AimFrame.toLocal(target, target.getBoundingBox().getCenter());

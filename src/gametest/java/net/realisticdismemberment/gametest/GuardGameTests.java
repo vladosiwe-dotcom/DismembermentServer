@@ -272,6 +272,22 @@ public final class GuardGameTests {
                 "riposte: " + ServerAttackController.lastDetail(player)));
     }
 
+    /** Raising the guard during a wind-up drops the attack (a feint): its release is refused. */
+    @GameTest(template = ARENA, timeoutTicks = 20, batch = "rd_guard")
+    public static void guardFeintsTheWindup(GameTestHelper helper) {
+        if (epicFight(helper)) {
+            return;
+        }
+        Player player = sword(helper, 4.5);
+        int id = ids++;
+        helper.assertTrue(ServerAttackController.start(player, new AttackStartPayload(id)), "wind-up");
+        helper.assertTrue(Guard.setBlocking(player, true), "guard raised");
+        helper.assertTrue(!ServerAttackController.release(player, new net.realisticdismemberment.combat.network.AttackReleasePayload(id,
+                AttackDirection.OVERHEAD.ordinal(), 300, -1, 0, 0, 0)), "the feinted attack cannot be released");
+        helper.assertTrue(Guard.isBlocking(player), "guard stays up");
+        helper.succeed();
+    }
+
     // ------------------------------------------------------------------ mobs
 
     private static void mobGuards(GameTestHelper helper, boolean parry) {

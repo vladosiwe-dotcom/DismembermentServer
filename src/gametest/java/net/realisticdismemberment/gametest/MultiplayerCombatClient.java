@@ -30,6 +30,10 @@ public final class MultiplayerCombatClient {
     private static int step = -1;
     private static int efStep = -1;
     private static int efClicks;
+    /** Attacks go at the other player instead of the zombie (guard scenario). */
+    private static boolean pvp;
+    /** Ticks left to hold the use key (the guard). */
+    private static int guardTicks;
 
     private MultiplayerCombatClient() {}
 
@@ -54,6 +58,17 @@ public final class MultiplayerCombatClient {
                 net.neoforged.neoforge.network.PacketDistributor.sendToServer(new net.realisticdismemberment.combat.aim.AimPayload(zombie.getId(), BodyPart.LEFT_FOREARM.ordinal()));
                 RealisticDismemberment.LOGGER.info("MP-CLIENT {} sent forged aim reports", mc.getUser().getName());
             }
+        } else if (text.contains("RD_GUARD ")) {
+            guardTicks = Integer.parseInt(text.substring(text.indexOf("RD_GUARD ")).split(" ")[1]);
+            KeyMapping.set(mc.options.keyUse.getKey(), true);
+            RealisticDismemberment.LOGGER.info("MP-CLIENT {} raises its guard for {} ticks", mc.getUser().getName(), guardTicks);
+        } else if (text.contains("RD_PVP ")) {
+            String[] parts = text.substring(text.indexOf("RD_PVP ")).split(" ");
+            pvp = true;
+            aim = BodyPart.valueOf(parts[1]);
+            direction = AttackDirection.valueOf(parts[2]);
+            step = 0;
+            RealisticDismemberment.LOGGER.info("MP-CLIENT {} attacks the other player's {} with {}", mc.getUser().getName(), aim, direction);
         } else if (text.contains("RD_DIR ")) {
             String[] parts = text.substring(text.indexOf("RD_DIR ")).split(" ");
             aim = BodyPart.valueOf(parts[1]);
@@ -78,6 +93,13 @@ public final class MultiplayerCombatClient {
 
     private static Zombie target(Minecraft mc) {
         return mc.level.getEntitiesOfClass(Zombie.class, mc.player.getBoundingBox().inflate(8)).stream().findFirst().orElse(null);
+    }
+
+    private static LivingEntity victim(Minecraft mc) {
+        if (pvp) {
+            return mc.level.players().stream().filter(p -> p != mc.player).findFirst().orElse(null);
+        }
+        return target(mc);
     }
 
     private static void aimAt(Minecraft mc) {
@@ -106,11 +128,15 @@ public final class MultiplayerCombatClient {
                 efStep = -1;
             }
         }
+        if (ENABLED && guardTicks > 0 && mc.player != null && --guardTicks == 0) {
+            KeyMapping.set(mc.options.keyUse.getKey(), false);
+            RealisticDismemberment.LOGGER.info("MP-CLIENT {} lowers its guard", mc.getUser().getName());
+        }
         if (!ENABLED || step < 0 || mc.player == null) {
             return;
         }
         step++;
-        LivingEntity zombie = target(mc);
+        LivingEntity zombie = victim(mc);
         if (step == 2 && zombie != null) {
             var point = CombatInputCheck.AimTargets.zone(zombie, aim);
             float[] rotation = AimFrame.rotation(point.subtract(mc.player.getEyePosition()));
