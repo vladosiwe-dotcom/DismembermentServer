@@ -265,7 +265,8 @@ public final class ClientGuard {
                 }
                 level.addParticle(ParticleTypes.FLASH, x, y, z, 0, 0, 0);
                 level.addParticle(ParticleTypes.SWEEP_ATTACK, x, y, z, 0, 0, 0);
-                level.playLocalSound(x, y, z, net.minecraft.sounds.SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.25F, 1.9F + random.nextFloat() * 0.1F, false);
+                // vanilla layers: the shield's clang (the parry event) and a light anvil ring on top of it
+                level.playLocalSound(x, y, z, net.minecraft.sounds.SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.2F, 2.0F, false);
             }
             case GuardEffectPayload.BLOCK -> {
                 level.playLocalSound(x, y, z, ModRegistries.SOUND_BLOCK.get(), SoundSource.PLAYERS, 0.9F, 0.9F + random.nextFloat() * 0.2F, false);

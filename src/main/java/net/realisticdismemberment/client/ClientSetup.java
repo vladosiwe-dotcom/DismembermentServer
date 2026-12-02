@@ -39,7 +39,10 @@ public final class ClientSetup {
         modBus.addListener((net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent event) ->
                 event.register(net.realisticdismemberment.client.combat.ClientGuard.STANCE_KEY));
         modBus.addListener((net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent event) -> event.registerReloadListener(
-                (net.minecraft.server.packs.resources.ResourceManagerReloadListener) manager -> net.realisticdismemberment.client.render.TissueTextures.clear()));
+                (net.minecraft.server.packs.resources.ResourceManagerReloadListener) manager -> {
+                    net.realisticdismemberment.client.render.TissueTextures.clear();
+                    net.realisticdismemberment.client.combat.ItemGeometry.clear();
+                }));
         NeoForge.EVENT_BUS.addListener(ClientSetup::clientTick);
         NeoForge.EVENT_BUS.addListener(ClientSetup::renderHand);
         NeoForge.EVENT_BUS.addListener(ClientSetup::loggingOut);

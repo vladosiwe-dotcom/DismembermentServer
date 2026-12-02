@@ -46,6 +46,7 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity, M extend
             at = @At("RETURN"))
     private void realisticdismemberment$end(T entity, float yaw, float partialTick, PoseStack poseStack, MultiBufferSource buffers, int light, CallbackInfo ci) {
         net.realisticdismemberment.client.combat.WeaponAnimationController.renderTrail(entity, partialTick, poseStack, buffers);
+        net.realisticdismemberment.client.combat.WeaponAnimationController.endRender(entity);
         LivingBodyRenderer.endRender(entity);
     }
 }

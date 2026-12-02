@@ -2,100 +2,240 @@
   "flesh_hit": {
     "subtitle": "subtitles.realisticdismemberment.flesh_hit",
     "sounds": [
-      "realisticdismemberment:flesh_hit_0",
-      "realisticdismemberment:flesh_hit_1",
-      "realisticdismemberment:flesh_hit_2"
+      {
+        "name": "minecraft:entity.player.attack.strong",
+        "type": "event",
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:entity.player.attack.strong",
+        "type": "event",
+        "pitch": 1.05
+      },
+      {
+        "name": "minecraft:entity.player.attack.knockback",
+        "type": "event",
+        "pitch": 0.95
+      }
     ]
   },
   "heavy_hit": {
     "subtitle": "subtitles.realisticdismemberment.heavy_hit",
     "sounds": [
-      "realisticdismemberment:heavy_hit_0",
-      "realisticdismemberment:heavy_hit_1"
+      {
+        "name": "minecraft:entity.player.attack.knockback",
+        "type": "event",
+        "pitch": 0.75
+      },
+      {
+        "name": "minecraft:entity.player.attack.strong",
+        "type": "event",
+        "pitch": 0.7
+      }
     ]
   },
   "sever": {
     "subtitle": "subtitles.realisticdismemberment.sever",
     "sounds": [
-      "realisticdismemberment:sever_0",
-      "realisticdismemberment:sever_1",
-      "realisticdismemberment:sever_2"
+      {
+        "name": "minecraft:entity.player.attack.sweep",
+        "type": "event",
+        "pitch": 0.75
+      },
+      {
+        "name": "minecraft:item.trident.hit",
+        "type": "event",
+        "pitch": 0.8,
+        "volume": 0.8
+      },
+      {
+        "name": "minecraft:entity.player.attack.crit",
+        "type": "event",
+        "pitch": 0.8
+      }
     ]
   },
   "bone_break": {
     "subtitle": "subtitles.realisticdismemberment.bone_break",
     "sounds": [
-      "realisticdismemberment:bone_break_0",
-      "realisticdismemberment:bone_break_1",
-      "realisticdismemberment:bone_break_2"
+      {
+        "name": "minecraft:block.bone_block.break",
+        "type": "event",
+        "pitch": 0.85
+      },
+      {
+        "name": "minecraft:block.bone_block.break",
+        "type": "event",
+        "pitch": 0.7
+      },
+      {
+        "name": "minecraft:entity.skeleton.hurt",
+        "type": "event",
+        "pitch": 0.6,
+        "volume": 0.7
+      }
     ]
   },
   "splatter": {
     "subtitle": "subtitles.realisticdismemberment.splatter",
     "sounds": [
-      "realisticdismemberment:splatter_0",
-      "realisticdismemberment:splatter_1"
+      {
+        "name": "minecraft:entity.slime.squish",
+        "type": "event",
+        "pitch": 1.1,
+        "volume": 0.6
+      },
+      {
+        "name": "minecraft:block.mud.break",
+        "type": "event",
+        "pitch": 1.2,
+        "volume": 0.7
+      }
     ]
   },
   "part_land": {
     "subtitle": "subtitles.realisticdismemberment.part_land",
     "sounds": [
-      "realisticdismemberment:part_land_0",
-      "realisticdismemberment:part_land_1",
-      "realisticdismemberment:part_land_2"
+      {
+        "name": "minecraft:entity.slime.squish_small",
+        "type": "event",
+        "pitch": 0.8,
+        "volume": 0.7
+      },
+      {
+        "name": "minecraft:block.mud.step",
+        "type": "event",
+        "pitch": 0.8,
+        "volume": 0.8
+      },
+      {
+        "name": "minecraft:block.honey_block.fall",
+        "type": "event",
+        "pitch": 0.9,
+        "volume": 0.6
+      }
     ]
   },
   "decapitation": {
     "subtitle": "subtitles.realisticdismemberment.decapitation",
     "sounds": [
-      "realisticdismemberment:decapitation_0",
-      "realisticdismemberment:decapitation_1"
+      {
+        "name": "minecraft:entity.player.attack.sweep",
+        "type": "event",
+        "pitch": 0.65
+      },
+      {
+        "name": "minecraft:item.trident.hit",
+        "type": "event",
+        "pitch": 0.7
+      }
     ]
   },
   "arrow_pierce": {
     "subtitle": "subtitles.realisticdismemberment.arrow_pierce",
     "sounds": [
-      "realisticdismemberment:arrow_pierce_0",
-      "realisticdismemberment:arrow_pierce_1",
-      "realisticdismemberment:arrow_pierce_2"
+      {
+        "name": "minecraft:entity.arrow.hit",
+        "type": "event"
+      },
+      {
+        "name": "minecraft:entity.arrow.hit",
+        "type": "event",
+        "pitch": 1.15
+      },
+      {
+        "name": "minecraft:item.trident.hit",
+        "type": "event",
+        "pitch": 1.4,
+        "volume": 0.6
+      }
     ]
   },
   "arrow_stuck": {
     "subtitle": "subtitles.realisticdismemberment.arrow_stuck",
     "sounds": [
-      "realisticdismemberment:arrow_stuck_0",
-      "realisticdismemberment:arrow_stuck_1",
-      "realisticdismemberment:arrow_stuck_2"
+      {
+        "name": "minecraft:entity.arrow.hit",
+        "type": "event",
+        "pitch": 0.8,
+        "volume": 0.7
+      },
+      {
+        "name": "minecraft:entity.arrow.hit",
+        "type": "event",
+        "pitch": 0.9,
+        "volume": 0.7
+      }
     ]
   },
   "bone_hit": {
     "subtitle": "subtitles.realisticdismemberment.bone_hit",
     "sounds": [
-      "realisticdismemberment:bone_hit_0",
-      "realisticdismemberment:bone_hit_1",
-      "realisticdismemberment:bone_hit_2"
+      {
+        "name": "minecraft:block.bone_block.hit",
+        "type": "event",
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:block.bone_block.hit",
+        "type": "event",
+        "pitch": 1.1
+      },
+      {
+        "name": "minecraft:entity.skeleton.hurt",
+        "type": "event",
+        "pitch": 0.8,
+        "volume": 0.5
+      }
     ]
   },
   "block": {
     "subtitle": "subtitles.realisticdismemberment.block",
     "sounds": [
-      "realisticdismemberment:block_0",
-      "realisticdismemberment:block_1",
-      "realisticdismemberment:block_2"
+      {
+        "name": "minecraft:item.shield.block",
+        "type": "event"
+      },
+      {
+        "name": "minecraft:item.shield.block",
+        "type": "event",
+        "pitch": 0.9
+      },
+      {
+        "name": "minecraft:item.shield.block",
+        "type": "event",
+        "pitch": 1.1
+      }
     ]
   },
   "parry": {
     "subtitle": "subtitles.realisticdismemberment.parry",
     "sounds": [
-      "realisticdismemberment:parry_0",
-      "realisticdismemberment:parry_1"
+      {
+        "name": "minecraft:item.shield.block",
+        "type": "event",
+        "pitch": 1.45
+      },
+      {
+        "name": "minecraft:item.shield.block",
+        "type": "event",
+        "pitch": 1.6
+      }
     ]
   },
   "guard_break": {
     "subtitle": "subtitles.realisticdismemberment.guard_break",
     "sounds": [
-      "realisticdismemberment:guard_break_0",
-      "realisticdismemberment:guard_break_1"
+      {
+        "name": "minecraft:item.shield.break",
+        "type": "event",
+        "pitch": 0.95
+      },
+      {
+        "name": "minecraft:item.shield.break",
+        "type": "event",
+        "pitch": 0.85
+      }
     ]
   }
 }

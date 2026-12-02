@@ -33,6 +33,17 @@ public final class ClientConfig {
     public static final ModConfigSpec.BooleanValue LOCAL_ANIMATION_PREDICTION;
     public static final ModConfigSpec.BooleanValue WEAPON_TRAILS;
     public static final ModConfigSpec.BooleanValue CAMERA_MOTION;
+    public static final ModConfigSpec.EnumValue<AnimationMode> ANIMATION_MODE;
+
+    /** How much of the body the combat animations may move (the fight itself never depends on it). */
+    public enum AnimationMode {
+        /** Arms, torso and legs. */
+        FULL,
+        /** Arms only: torso and legs are left to vanilla or to another animation mod / resource pack. */
+        ARMS_ONLY,
+        /** No combat poses at all (another mod animates everything); blows, blocks and parries still work. */
+        OFF
+    }
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -71,6 +82,9 @@ public final class ClientConfig {
         WEAPON_TRAILS = b.comment("Draw a fading trail behind a swinging blade.").define("weaponTrails", true);
         CAMERA_MOTION = b.comment("First person: the view sways with your swings and shakes on blocks and parries; a parry flashes and briefly freezes the fight.")
                 .define("cameraMotion", true);
+        ANIMATION_MODE = b.comment("Combat animations: FULL (arms, torso, legs), ARMS_ONLY (leave torso and legs to other animation mods or",
+                "resource packs such as Fresh Animations) or OFF (no combat poses; the fight works the same, it is server-side).")
+                .defineEnum("animationMode", AnimationMode.FULL);
         b.pop();
         SPEC = b.build();
     }

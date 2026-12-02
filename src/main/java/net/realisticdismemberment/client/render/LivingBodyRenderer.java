@@ -74,6 +74,11 @@ public final class LivingBodyRenderer {
         externalAnimator = animator;
     }
 
+    /** True when another mod (Entity Model Features) animates this model while it renders, after {@code setupAnim}. */
+    public static boolean isExternallyAnimated(EntityModel<?> model) {
+        return externalAnimator != null && externalAnimator.test(model);
+    }
+
     /** After {@code setupAnim}: hide severed parts and apply injury animation tweaks. */
     public static void afterSetupAnim(LivingEntity entity, EntityModel<?> model, float partialTick) {
         BodyState state = BodyStates.peek(entity);

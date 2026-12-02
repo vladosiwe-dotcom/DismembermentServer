@@ -320,6 +320,7 @@ public final class ClientAttackController {
         anim.release = now;
         anim.activeMs = activeMs(anim.profile);
         anim.recoveryMs = recoveryMs(anim.profile);
+        whoosh(player, anim.profile);
         Aim a = aim;
         Vec3 centre = player.getViewVector(1.0F);
         if (a != null && player.level().getEntity(a.targetId()) instanceof LivingEntity target && target.isAlive()) {
@@ -437,9 +438,33 @@ public final class ClientAttackController {
                 anim.activeMs = payload.activeMs();
                 anim.recoveryMs = payload.recoveryMs();
                 anim.release = now;
+                if (!(mc.player != null && player == mc.player && local != null)) {
+                    whoosh(player, anim.profile);
+                }
             }
             default -> stop(player.getId(), ANIMS.get(player.getId()));
         }
+    }
+
+    /**
+     * The blade cutting the air at the release: vanilla's own swing sound (the one of an attack that hits nothing),
+     * lower for heavy weapons, higher for light ones.
+     */
+    private static void whoosh(net.minecraft.world.entity.LivingEntity entity, @Nullable WeaponCombatProfile profile) {
+        if (entity.level() == null || profile == null) {
+            return;
+        }
+        float pitch = switch (profile.type()) {
+            case DAGGER -> 1.3F;
+            case SWORD -> 1.1F;
+            case TRIDENT -> 1.0F;
+            case HALBERD -> 0.85F;
+            case AXE -> 0.9F;
+            case MACE -> 0.8F;
+        };
+        pitch *= 0.95F + entity.getRandom().nextFloat() * 0.1F;
+        entity.level().playLocalSound(entity.getX(), entity.getEyeY() - 0.3, entity.getZ(), net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_NODAMAGE,
+                entity instanceof Player ? net.minecraft.sounds.SoundSource.PLAYERS : net.minecraft.sounds.SoundSource.HOSTILE, 0.9F, pitch, false);
     }
 
     public static void onResult(AttackResultPayload payload) {

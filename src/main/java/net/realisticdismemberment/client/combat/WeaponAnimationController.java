@@ -59,27 +59,14 @@ public final class WeaponAnimationController {
 
     /** Arm-local down axis (an arm hangs along +y in model space). */
     private static final Vector3f ARM_DOWN = new Vector3f(0.0F, 1.0F, 0.0F);
-    /** Grip and tip of a handheld item (sword sprite) in the arm's local space, blocks; and the blade axis. */
-    private static final Vector3f GRIP_LOCAL;
-    private static final Vector3f TIP_LOCAL;
-    private static final Vector3f BLADE_LOCAL;
-    /** Fixed angle between the arm and the held blade (the wrist does not bend in Minecraft's model). */
-    private static final float WRIST_ANGLE;
+    /**
+     * Geometry of the item being animated (render thread only): set from the entity's main-hand item at each entry
+     * point, so a trident, a mace or another mod's weapon is turned by its own grip and axis.
+     */
+    private static ItemGeometry geo = ItemGeometry.HANDHELD;
 
-    static {
-        // ItemInHandLayer + ItemTransform ("item/handheld", thirdperson_righthand) + ItemRenderer centring
-        Matrix4f m = new Matrix4f()
-                .rotateX(-Mth.HALF_PI)
-                .rotateY(Mth.PI)
-                .translate(1.0F / 16.0F, 0.125F, -0.625F)
-                .translate(0.0F, 4.0F / 16.0F, 0.5F / 16.0F)
-                .rotate(new Quaternionf().rotationXYZ(0.0F, -90.0F * Mth.DEG_TO_RAD, 55.0F * Mth.DEG_TO_RAD))
-                .scale(0.85F)
-                .translate(-0.5F, -0.5F, -0.5F);
-        GRIP_LOCAL = m.transformPosition(new Vector3f(2.5F / 16.0F, 2.5F / 16.0F, 0.5F));
-        TIP_LOCAL = m.transformPosition(new Vector3f(15.0F / 16.0F, 15.0F / 16.0F, 0.5F));
-        BLADE_LOCAL = new Vector3f(TIP_LOCAL).sub(GRIP_LOCAL).normalize();
-        WRIST_ANGLE = (float) Math.acos(Mth.clamp(BLADE_LOCAL.dot(ARM_DOWN), -1.0F, 1.0F));
+    private static void useItem(LivingEntity entity) {
+        geo = ItemGeometry.of(entity.getMainHandItem());
     }
 
     private WeaponAnimationController() {}
@@ -384,7 +371,17 @@ public final class WeaponAnimationController {
         }
         // breathing: the weapon rises and falls a little (entities out of step with each other)
         float breath = Mth.sin((now + entity.getId() * 337L) / 520.0F) * 0.012F;
-        return new BodyPose(new Vector3f(pose.grip()).add(0.0F, breath, 0.0F), pose.blade(), pose.twist(), pose.lean(), pose.lunge(), pose.offTarget(), pose.blend());
+        // on the move the stance loosens: no wide stance of the legs while walking, and when sprinting the arms swing
+        // freely (the weapon is carried, not held on guard)
+        float moving = moving(entity);
+        float blend = pose.blend() * (entity.isSprinting() ? 0.15F : 1.0F - 0.35F * moving);
+        return new BodyPose(new Vector3f(pose.grip()).add(0.0F, breath, 0.0F), pose.blade(), pose.twist() * (1.0F - 0.5F * moving), pose.lean(),
+                pose.lunge() * (1.0F - moving), pose.offTarget(), blend);
+    }
+
+    /** How much the entity is walking (0 standing .. 1 walking briskly), from its walk animation. */
+    private static float moving(LivingEntity entity) {
+        return Mth.clamp(entity.walkAnimation.speed() * 2.2F, 0.0F, 1.0F);
     }
 
     /**
@@ -438,9 +435,9 @@ public final class WeaponAnimationController {
         reach = reach.lengthSquared() < 1.0E-6F ? new Vector3f(ARM_DOWN) : reach.normalize();
         Vector3f d = new Vector3f(blade).normalize();
         Vector3f p = perpendicular(reach, d, ARM_DOWN);
-        Vector3f arm = new Vector3f(d).mul(Mth.cos(WRIST_ANGLE)).add(p.mul(Mth.sin(WRIST_ANGLE))).normalize();
+        Vector3f arm = new Vector3f(d).mul(Mth.cos(geo.wristAngle())).add(p.mul(Mth.sin(geo.wristAngle()))).normalize();
         Vector3f e2 = perpendicular(d, arm, new Vector3f(0.0F, 0.0F, -1.0F));
-        Vector3f s2 = perpendicular(BLADE_LOCAL, ARM_DOWN, new Vector3f(0.0F, 0.0F, -1.0F));
+        Vector3f s2 = perpendicular(geo.axis(), ARM_DOWN, new Vector3f(0.0F, 0.0F, -1.0F));
         return eulerFrom(ARM_DOWN, s2, arm, e2);
     }
 
@@ -552,8 +549,8 @@ public final class WeaponAnimationController {
     /** The vanilla rest pose (arm hanging, item in the fist) in the body frame: what a blend starts from and returns to. */
     private static BodyPose restPose(boolean right, float eyeHeight, float k) {
         Vector3f shoulder = new Vector3f(right ? -5.0F : 5.0F, 2.0F, 0.0F).div(16.0F);
-        Vector3f gripModel = new Vector3f(right ? GRIP_LOCAL : mirror(GRIP_LOCAL)).add(shoulder);
-        Vector3f bladeModel = right ? new Vector3f(BLADE_LOCAL) : mirror(BLADE_LOCAL);
+        Vector3f gripModel = new Vector3f(right ? geo.grip() : mirror(geo.grip())).add(shoulder);
+        Vector3f bladeModel = right ? new Vector3f(geo.axis()) : mirror(geo.axis());
         Vector3f grip = new Vector3f(-gripModel.x * k, (1.501F - gripModel.y) * k - eyeHeight, -gripModel.z * k);
         Vector3f blade = new Vector3f(-bladeModel.x, -bladeModel.y, -bladeModel.z);
         return new BodyPose(grip, blade, 0.0F, 0.0F, 0.0F, null, 1.0F);
@@ -578,6 +575,7 @@ public final class WeaponAnimationController {
 
     /** Visual checks: the third-person pose of an entity now (blend, grip, blade in the body frame, arm angles). */
     public static String debugPose(LivingEntity entity, float partialTick) {
+        useItem(entity);
         float bodyYaw = Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot);
         boolean right = entity.getMainArm() == HumanoidArm.RIGHT;
         float k = modelScale(entity);
@@ -587,25 +585,61 @@ public final class WeaponAnimationController {
         }
         BodyPose raw = pose;
         Solution s = solve(pose, right, entity.getEyeHeight(), k, 0.0F, 2.0F);
-        Vector3f drawn = new Quaternionf().rotationZYX(s.mainRot().z, s.mainRot().y, s.mainRot().x).transform(new Vector3f(BLADE_LOCAL));
+        Vector3f drawn = new Quaternionf().rotationZYX(s.mainRot().z, s.mainRot().y, s.mainRot().x).transform(new Vector3f(geo.axis()));
         return String.format("blend %.2f blade %s wanted(model) %s drawn(model) %s arm %s", raw.blend(), pose.blade(),
                 dirToModel(pose.blade()), drawn, s.mainRot());
     }
 
+    /** A model whose pose another mod sets while rendering: our pose is applied when that animation ends. */
+    private record Deferred(LivingEntity entity, EntityModel<?> model, float partialTick) {}
+    @Nullable
+    private static Deferred deferred;
+
+    /**
+     * Entity Model Features (Fresh Animations and other model packs) finished animating {@code entity}'s model: apply
+     * the combat pose on top of it, or the pack's animation would hide every block, parry and blow.
+     */
+    public static void afterExternalAnimation(Object entity) {
+        Deferred d = deferred;
+        if (d != null && d.entity() == entity) {
+            apply(d.entity(), d.model(), d.partialTick());
+        }
+    }
+
+    /** The entity's render ended: forget a deferred pose. */
+    public static void endRender(LivingEntity entity) {
+        if (deferred != null && deferred.entity() == entity) {
+            deferred = null;
+        }
+    }
+
     /** Third person: called after {@code setupAnim}, before the model is drawn. */
     public static void applyThirdPerson(LivingEntity entity, EntityModel<?> model, float partialTick) {
+        if (net.realisticdismemberment.client.render.LivingBodyRenderer.isExternallyAnimated(model)) {
+            deferred = new Deferred(entity, model, partialTick);
+            return;
+        }
+        apply(entity, model, partialTick);
+    }
+
+    private static void apply(LivingEntity entity, EntityModel<?> model, float partialTick) {
         if (!(entity instanceof Player) && ClientAttackController.anim(entity) == null && !ClientGuard.isBlocking(entity)
                 && ClientGuard.impact(entity) == null && ClientGuard.stance(entity) == net.realisticdismemberment.combat.guard.Stance.NEUTRAL
                 && ClientGuard.previousStance(entity) == net.realisticdismemberment.combat.guard.Stance.NEUTRAL) {
             return;
         }
-        if (entity.isSleeping() || entity.isPassenger() || entity.isFallFlying() || entity.isSwimming()) {
+        var mode = net.realisticdismemberment.config.ClientConfig.ANIMATION_MODE.get();
+        if (mode == net.realisticdismemberment.config.ClientConfig.AnimationMode.OFF) {
+            return;
+        }
+        if (entity.isSleeping() || entity.isPassenger() || entity.isFallFlying() || entity.isSwimming() || entity.isAutoSpinAttack()) {
             return;
         }
         Rig rig = rig(entity, model);
         if (rig == null) {
             return;
         }
+        useItem(entity);
         float bodyYaw = Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot);
         float k = modelScale(entity);
         BodyPose pose = composedPose(entity, partialTick, Basis.yaw(bodyYaw), rig.right(), k);
@@ -613,10 +647,14 @@ public final class WeaponAnimationController {
             return;
         }
         float b = pose.blend();
+        if (mode != net.realisticdismemberment.config.ClientConfig.AnimationMode.FULL) {
+            // arms only: the torso and legs belong to whatever else animates the model, so the shoulders stay put too
+            pose = new BodyPose(pose.grip(), pose.blade(), 0.0F, 0.0F, 0.0F, pose.offTarget(), pose.blend());
+        }
         float baseTwist = rig.fullBody() ? rig.body().yRot : 0.0F;
         Solution s = solve(pose, rig.right(), entity.getEyeHeight(), k, baseTwist, rig.mainArm().y);
         float armWeight = Math.min(1.0F, b * 3.0F);
-        if (rig.fullBody()) {
+        if (rig.fullBody() && mode == net.realisticdismemberment.config.ClientConfig.AnimationMode.FULL) {
             rig.body().yRot = s.twist();
             rig.body().xRot += pose.lean();
             rig.body().y += s.drop();
@@ -625,7 +663,8 @@ public final class WeaponAnimationController {
             }
             if (rig.mainLeg() != null && rig.offLeg() != null) {
                 // step into the blow: the weapon-side leg forward, the other back; weight back during the wind-up
-                float lunge = pose.lunge();
+                // the step is less pronounced while walking: the legs are already moving
+                float lunge = pose.lunge() * (1.0F - 0.6F * moving(entity));
                 rig.mainLeg().xRot += lunge > 0.0F ? -0.62F * lunge : 0.25F * lunge;
                 rig.offLeg().xRot += lunge > 0.0F ? 0.4F * lunge : -0.2F * lunge;
                 rig.mainLeg().y += s.drop() * 0.15F;
@@ -736,7 +775,11 @@ public final class WeaponAnimationController {
             return;
         }
         float partial = event.getPartialTick();
+        useItem(player);
         Basis basis = Basis.view(player.getViewYRot(partial), player.getViewXRot(partial));
+        if (net.realisticdismemberment.config.ClientConfig.ANIMATION_MODE.get() == net.realisticdismemberment.config.ClientConfig.AnimationMode.OFF) {
+            return;
+        }
         BodyPose pose = firstPersonComposed(player, partial, basis);
         if (pose == null) {
             return;
@@ -815,6 +858,7 @@ public final class WeaponAnimationController {
         if (anim == null || anim.release < 0) {
             return;
         }
+        useItem(player);
         float bodyYaw = Mth.rotLerp(partialTick, player.yBodyRotO, player.yBodyRot);
         float k = modelScale(player);
         poseStack.pushPose();
@@ -861,8 +905,8 @@ public final class WeaponAnimationController {
             }
             Solution s = solve(p.withBlend(1.0F), right, eye, k, baseTwist, 2.0F);
             Quaternionf q = new Quaternionf().rotationZYX(s.mainRot().z, s.mainRot().y, s.mainRot().x);
-            Vector3f grip = right ? new Vector3f(GRIP_LOCAL) : mirror(GRIP_LOCAL);
-            Vector3f tip = right ? new Vector3f(TIP_LOCAL) : mirror(TIP_LOCAL);
+            Vector3f grip = right ? new Vector3f(geo.grip()) : mirror(geo.grip());
+            Vector3f tip = right ? new Vector3f(geo.tip()) : mirror(geo.tip());
             Vector3f g = q.transform(grip).add(s.mainShoulder());
             Vector3f tt = q.transform(tip).add(s.mainShoulder());
             inner[n] = new Vector3f(g).lerp(tt, firstPerson ? 0.62F : 0.45F);

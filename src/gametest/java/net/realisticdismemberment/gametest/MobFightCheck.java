@@ -67,6 +67,9 @@ public final class MobFightCheck {
                 }
             });
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post e) -> {
+                if (!e.getEntity().level().isClientSide && e.getEntity() instanceof Mob victim && e.getSource().getEntity() instanceof ServerPlayer) {
+                    log(String.format("player hit the %s for %.1f", victim.getType().toShortString(), e.getNewDamage()));
+                }
                 if (!e.getEntity().level().isClientSide && e.getEntity() instanceof ServerPlayer && e.getSource().getEntity() instanceof Mob m) {
                     log(String.format("player hit by %s for %.1f (mode %d)", m.getType().toShortString(), e.getNewDamage(), mode));
                 }
@@ -97,6 +100,30 @@ public final class MobFightCheck {
             var d = target.getEyePosition().subtract(mc.player.getEyePosition());
             mc.player.setYRot((float) Math.toDegrees(Math.atan2(-d.x, d.z)));
             mc.player.setXRot((float) -Math.toDegrees(Math.atan2(d.y, Math.sqrt(d.x * d.x + d.z * d.z))));
+        }
+        // mode 0: the player fights back with directional attacks (real input: attack key held, mouse moved),
+        // filmed from behind in third person
+        if (mode == 0 && t >= 80 && t < 250) {
+            int k = (t - 80) % 32;
+            if (k == 0) {
+                mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+                KeyMapping.click(mc.options.keyAttack.getKey());
+                KeyMapping.set(mc.options.keyAttack.getKey(), true);
+            }
+            if (k > 1 && k <= 8) {
+                double dir = ((t - 80) / 32) % 2 == 0 ? 9.0 : -9.0;
+                mc.mouseHandler.accumulatedDX += ((t - 80) / 32) % 3 == 2 ? 0.0 : dir;
+                mc.mouseHandler.accumulatedDY += ((t - 80) / 32) % 3 == 2 ? 9.0 : 0.0;
+            }
+            if (k == 10) {
+                KeyMapping.set(mc.options.keyAttack.getKey(), false);
+            }
+            if (k >= 8 && k <= 14 && (t - 80) / 32 < 3) {
+                Screenshot.grab(mc.gameDirectory, "fight_3p_" + ((t - 80) / 32) + "_" + k + ".png", mc.getMainRenderTarget(), m -> { });
+            }
+        }
+        if (t == 250) {
+            mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
         }
         if (t == 260) {
             mode = 1;

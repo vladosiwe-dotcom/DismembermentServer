@@ -76,26 +76,37 @@ public final class AnimCheck {
     private static void plan(Minecraft mc) {
         WeaponCombatProfile sword = WeaponProfileRegistry.of(new ItemStack(Items.IRON_SWORD));
         int id = mc.player.getId();
-        for (AttackDirection direction : new AttackDirection[] {AttackDirection.RIGHT_TO_LEFT, AttackDirection.OVERHEAD, AttackDirection.STAB}) {
-            ClientAttackController.Anim a = anim(mc, direction, sword);
-            long active = a.release + ClientAttackController.RELEASE_MS;
-            float follow = Math.min(0.85F * a.activeMs, 0.45F * a.recoveryMs);
-            long[] times = {T0 + 70, T0 + 450, a.release + 30, active + Math.round(0.2 * a.activeMs), active + Math.round(0.5 * a.activeMs),
-                    active + Math.round(0.85 * a.activeMs), active + a.activeMs + Math.round(0.6 * follow), active + a.activeMs + Math.round(0.75 * a.recoveryMs)};
-            String[] names = {"1windup", "2coiled", "3release", "4active20", "5active50", "6active85", "7follow", "8recover"};
-            for (boolean fp : new boolean[] {false, true}) {
-                for (int i = 0; i < times.length; i++) {
-                    long t = times[i];
-                    String file = "anim_" + direction.name().toLowerCase() + (fp ? "_fp_" : "_3q_") + names[i] + ".png";
-                    FRAMES.add(new Frame(file, () -> {
-                        ClientGuard.debugClear();
-                        ClientAttackController.debugAnim(id, a);
-                        AnimClock.override = t;
-                        view(mc, fp);
-                    }));
+        net.minecraft.world.item.Item[] weapons = {Items.IRON_SWORD, Items.IRON_AXE, Items.MACE, Items.TRIDENT};
+        for (net.minecraft.world.item.Item weapon : weapons) {
+            WeaponCombatProfile profile = WeaponProfileRegistry.of(new ItemStack(weapon));
+            String wname = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(weapon).getPath();
+            for (AttackDirection direction : new AttackDirection[] {AttackDirection.RIGHT_TO_LEFT, AttackDirection.OVERHEAD, AttackDirection.STAB}) {
+                if (direction.isStab() ? !profile.canStab() : !profile.canSlash()) {
+                    continue;
+                }
+                ClientAttackController.Anim a = anim(mc, direction, profile);
+                long active = a.release + ClientAttackController.RELEASE_MS;
+                float follow = Math.min(0.85F * a.activeMs, 0.45F * a.recoveryMs);
+                long[] times = {T0 + 70, T0 + 450, a.release + 30, active + Math.round(0.2 * a.activeMs), active + Math.round(0.5 * a.activeMs),
+                        active + Math.round(0.85 * a.activeMs), active + a.activeMs + Math.round(0.6 * follow), active + a.activeMs + Math.round(0.75 * a.recoveryMs)};
+                String[] names = {"1windup", "2coiled", "3release", "4active20", "5active50", "6active85", "7follow", "8recover"};
+                boolean[] views = weapon == Items.IRON_SWORD ? new boolean[] {false, true} : new boolean[] {false};
+                for (boolean fp : views) {
+                    for (int i = 0; i < times.length; i++) {
+                        long t = times[i];
+                        String file = (weapon == Items.IRON_SWORD ? "anim_" : "weapon_" + wname + "_") + direction.name().toLowerCase() + (fp ? "_fp_" : "_3q_") + names[i] + ".png";
+                        FRAMES.add(new Frame(file, () -> {
+                            ClientGuard.debugClear();
+                            mc.player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(weapon));
+                            ClientAttackController.debugAnim(id, a);
+                            AnimClock.override = t;
+                            view(mc, fp);
+                        }));
+                    }
                 }
             }
         }
+        FRAMES.add(new Frame("zz_reset_weapon.png", () -> mc.player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD))));
         // the start of a wind-up, closely (rest to coil)
         ClientAttackController.Anim early = anim(mc, AttackDirection.RIGHT_TO_LEFT, sword);
         for (long dt : new long[] {10, 30, 50, 70, 110, 160}) {
@@ -230,7 +241,9 @@ public final class AnimCheck {
         if (ticks == 40) {
             for (String c : new String[] {"gamerule doDaylightCycle false", "gamerule doMobSpawning false", "time set noon", "weather clear 100000",
                     "kill @e[type=!player]", "tp @s 0.5 -60 0.5 0 8", "item replace entity @s weapon.mainhand with minecraft:iron_sword",
-                    "gamemode survival", "effect give @s resistance infinite 4 true"}) {
+                    "gamemode survival", "effect give @s resistance infinite 4 true",
+                    "item replace entity @s armor.chest with minecraft:chainmail_chestplate", "item replace entity @s armor.legs with minecraft:iron_leggings",
+                    "item replace entity @s armor.feet with minecraft:iron_boots"}) {
                 command(mc, c);
             }
         }

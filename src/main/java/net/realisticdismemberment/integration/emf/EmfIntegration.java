@@ -21,7 +21,9 @@ public final class EmfIntegration {
             EMFAnimationApi.registerAnimationHook(new EMFAnimationApi.EMFAnimationHook() {
                 @Override
                 public void onAnimationEnd(AnimationContext context, boolean firstPersonHand) {
-                    LivingBodyRenderer.afterExternalAnimation(EMFAnimationApi.getCurrentEntity());
+                    Object entity = EMFAnimationApi.getCurrentEntity();
+                    net.realisticdismemberment.client.combat.WeaponAnimationController.afterExternalAnimation(entity);
+                    LivingBodyRenderer.afterExternalAnimation(entity);
                 }
             });
             RealisticDismemberment.LOGGER.info("Entity Model Features {} detected (API {}): severed parts follow its animated models",
