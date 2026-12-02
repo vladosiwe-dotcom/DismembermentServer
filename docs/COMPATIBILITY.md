@@ -4,7 +4,6 @@ Tested versions (Minecraft 1.21.1, NeoForge 21.1.219):
 
 | Mod / pack | Version | Source |
 |---|---|---|
-| Epic Fight | 21.17.3.1 | Modrinth `epic-fight` |
 | Entity Model Features (EMF) | 3.3.12-neoforge-1.21 | Modrinth `entity-model-features` |
 | Entity Texture Features (ETF) | 7.2.7-neoforge-1.21 | Modrinth `entitytexturefeatures` |
 | Fresh Animations (resource pack) | 1.11.2 (file `FreshAnimations_v1.11.2_1.20+.zip`, sha1 `c0f564f3b9c12762923015eefad53edbdbbd3d96`) | Modrinth `fresh-animations` |
@@ -27,8 +26,18 @@ EMF replaces the vanilla model parts with its own and animates them **while the 
    villager/illager arms), the custom cubes are matched to the vanilla cube layout (baked from the game's own layer
    definitions) by size and side, so "right arm / left arm / crossed forearms" keep their meaning.
 
-Epic Fight draws the mobs it patches with its own skinned meshes, so with Epic Fight installed a model pack does not
-change those mobs; dismemberment then follows the Epic Fight armature (see README).
+3. **Combat poses (0.8.0).** Swings, guards, block/parry reactions and stances of models EMF animates are applied from
+   the same animation-end hook, on top of the pack's animation (before that, Fresh Animations hid a zombie's guard and
+   blows). Checked with the `anim` visual check under Fresh Animations: the zombie's guard, block, parry and wind-up
+   are drawn; the player (not changed by the pack) animates as without it.
+
+The fight itself never depends on the looks: blows, blocks and parries are decided on the server, so any animation mod
+or resource pack can change how creatures look without breaking combat. The client option `animationMode` sets how
+much of the body the combat animations move: `FULL`, `ARMS_ONLY` (torso and legs left to another animation mod or
+pack) or `OFF` (no combat poses at all). Weapons from resource packs or other mods are held by their own model's
+in-hand transform (the blade direction is computed from it), so a re-modelled sword or axe is animated correctly.
+
+Epic Fight support was removed in 0.8.0 (the mod has its own combat system).
 
 ## Test matrix
 
@@ -36,20 +45,18 @@ Each row is a real client run under Xvfb (software OpenGL) of the visual check `
 each shown 10 times with a different part cut off, from both sides, plus the mapping audit (every mapped part and
 cube exists in the live model). Screenshots were inspected by eye. "Static" means build + GameTests only.
 
-| Configuration | Epic Fight | Mapping audit | Severed parts hidden / dropped | Errors |
-|---|---|---|---|---|
-| vanilla models | no | OK, all 8 creatures | yes, all 8 | none |
-| ETF only | no | OK | yes | none |
-| EMF + ETF, no model pack | no | OK | yes | none |
-| Fresh Animations + EMF + ETF | no | OK except vindicator (see limitations) | yes, all 8; vindicator's crossed arms stay | none |
-| Fresh Animations + EMF + ETF | yes | same | yes (Epic Fight meshes for the mobs it patches) | none |
-| vanilla models | yes | not run in `gallery` mode this time; `core` mode (stuck arrows, decapitation) only | yes | none |
+| Configuration | Mapping audit | Severed parts hidden / dropped | Errors |
+|---|---|---|---|
+| vanilla models | OK, all 8 creatures | yes, all 8 | none |
+| ETF only | OK | yes | none |
+| EMF + ETF, no model pack | OK | yes | none |
+| Fresh Animations + EMF + ETF | OK except vindicator (see limitations) | yes, all 8; vindicator's crossed arms stay | none |
 
 Before the EMF integration, Fresh Animations broke hiding completely: severed heads and limbs stayed drawn (the
 vanilla parts were emptied and their custom children were redrawn as attachments).
 
 Decapitation (head tilting off the neck, then separating) and stuck arrows were checked in `core` mode with vanilla
-models, with and without Epic Fight.
+models.
 
 ## Known limitations
 
