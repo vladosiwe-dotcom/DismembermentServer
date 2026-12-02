@@ -9,8 +9,8 @@ Epic Fight не изменяется и не является обязатель
 
 ## Скачать
 
-Готовый файл: [`release/realisticdismemberment-0.5.1.jar`](https://github.com/vladosiwe-dotcom/DismembermentServer/raw/claude/affectionate-faraday-oyb65q/release/realisticdismemberment-0.5.1.jar)
-(сервер и клиенты). Что нового — `CHANGELOG.md`, полный отчёт — `docs/REPORT_0.6.0.md`.
+Готовый файл: [`release/realisticdismemberment-0.6.1.jar`](https://github.com/vladosiwe-dotcom/DismembermentServer/raw/claude/affectionate-faraday-oyb65q/release/realisticdismemberment-0.6.1.jar)
+(сервер и клиенты). Что нового — `CHANGELOG.md`, полный отчёт — `docs/REPORT_0.6.1.md` (анимации) и `docs/REPORT_0.6.0.md` (блок, парирование).
 
 ## С Epic Fight (0.5.1)
 

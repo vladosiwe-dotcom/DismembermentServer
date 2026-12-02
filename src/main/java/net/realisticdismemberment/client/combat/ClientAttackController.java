@@ -41,7 +41,7 @@ import org.jetbrains.annotations.Nullable;
  * server simulates the blade and reports the result.
  */
 public final class ClientAttackController {
-    public enum Phase { IDLE, WINDUP, RELEASE, ACTIVE, RECOVERY }
+    public enum Phase { IDLE, WINDUP, RELEASE, ACTIVE, RECOVERY, RECOIL }
 
     /** Animation of one player's attack. Times are client milliseconds. */
     public static final class Anim {
@@ -56,7 +56,12 @@ public final class ClientAttackController {
         public float yaw;
         public float pitch;
         public boolean predicted;
+        /** When the swing was stopped mid-blow (parried, staggered): the blade bounces back. -1 if not. */
+        public long recoilStart = -1;
     }
+
+    /** How long a stopped swing takes to bounce back and return to rest. */
+    public static final long RECOIL_MS = 520;
 
     /** What the player aimed at when the wind-up started. */
     public record Aim(int targetId, @Nullable BodyPart part, float right, float up, float forward) {}
@@ -96,7 +101,7 @@ public final class ClientAttackController {
     }
 
     private static void flushOutgoing() {
-        long now = Util.getMillis();
+        long now = AnimClock.now();
         OUTGOING.removeIf(o -> {
             if ((long) o[0] <= now) {
                 PacketDistributor.sendToServer((net.minecraft.network.protocol.common.custom.CustomPacketPayload) o[1]);
@@ -111,6 +116,9 @@ public final class ClientAttackController {
     public static Phase phase(@Nullable Anim anim, long now) {
         if (anim == null) {
             return Phase.IDLE;
+        }
+        if (anim.recoilStart >= 0) {
+            return now - anim.recoilStart < RECOIL_MS ? Phase.RECOIL : Phase.IDLE;
         }
         if (anim.release < 0) {
             return Phase.WINDUP;
@@ -129,12 +137,21 @@ public final class ClientAttackController {
     }
 
     public static Phase localPhase() {
-        return phase(local, Util.getMillis());
+        return phase(local, AnimClock.now());
     }
 
     @Nullable
     public static Anim anim(Entity entity) {
         return ANIMS.get(entity.getId());
+    }
+
+    /** Visual checks: shows a prepared attack animation on an entity (null removes it). */
+    public static void debugAnim(int entityId, @Nullable Anim anim) {
+        if (anim == null) {
+            ANIMS.remove(entityId);
+        } else {
+            ANIMS.put(entityId, anim);
+        }
     }
 
     @Nullable
@@ -203,7 +220,7 @@ public final class ClientAttackController {
     /** Starts a wind-up. Returns false when the previous attack has not recovered yet. */
     public static boolean begin(Minecraft mc) {
         LocalPlayer player = mc.player;
-        long now = Util.getMillis();
+        long now = AnimClock.now();
         if (player == null || (localPhase() != Phase.IDLE && localPhase() != Phase.RECOVERY)) {
             return false; // a new attack may chain in the recovery of the last one (a combo; the server decides)
         }
@@ -274,7 +291,7 @@ public final class ClientAttackController {
     public static void tick(Minecraft mc) {
         flushOutgoing();
         LocalPlayer player = mc.player;
-        long now = Util.getMillis();
+        long now = AnimClock.now();
         ANIMS.entrySet().removeIf(e -> phase(e.getValue(), now) == Phase.IDLE && e.getValue().release >= 0);
         if (player == null || local == null) {
             return;
@@ -330,9 +347,20 @@ public final class ClientAttackController {
 
     public static void cancel(LocalPlayer player, String reason) {
         if (local != null) {
-            ANIMS.remove(player.getId());
+            stop(player.getId(), local);
             local = null;
             aim = null;
+        }
+    }
+
+    /** Ends an attack's animation: a blade stopped while moving bounces back (recoil), a wind-up is just dropped. */
+    private static void stop(int entityId, @Nullable Anim anim) {
+        long now = AnimClock.now();
+        Phase phase = phase(anim, now);
+        if (anim != null && (phase == Phase.RELEASE || phase == Phase.ACTIVE)) {
+            anim.recoilStart = now;
+        } else {
+            ANIMS.remove(entityId);
         }
     }
 
@@ -354,7 +382,7 @@ public final class ClientAttackController {
         if (local == null) {
             return 0.0F;
         }
-        long held = (local.release >= 0 ? local.release : Util.getMillis()) - local.windupStart;
+        long held = (local.release >= 0 ? local.release : AnimClock.now()) - local.windupStart;
         return Mth.clamp((held - windupMin(local.profile)) / (float) (windupMax(local.profile) - windupMin(local.profile)), 0.0F, 1.0F);
     }
 
@@ -368,7 +396,7 @@ public final class ClientAttackController {
         if (mc.player != null && player == mc.player && local != null && local.attackId == payload.attackId() && ClientConfig.LOCAL_ANIMATION_PREDICTION.get()) {
             return; // already animated locally
         }
-        long now = Util.getMillis();
+        long now = AnimClock.now();
         if (Boolean.getBoolean("realisticdismemberment.logSwings")) {
             RealisticDismemberment.LOGGER.info("MP-CLIENT {} sees swing of {}: attack {} phase {} direction {}", mc.getUser().getName(),
                     player.getGameProfile().getName(), payload.attackId(), payload.phase(), AttackDirection.byIndex(payload.direction()));
@@ -408,7 +436,7 @@ public final class ClientAttackController {
                 anim.recoveryMs = payload.recoveryMs();
                 anim.release = now;
             }
-            default -> ANIMS.remove(player.getId());
+            default -> stop(player.getId(), ANIMS.get(player.getId()));
         }
     }
 

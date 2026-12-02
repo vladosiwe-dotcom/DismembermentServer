@@ -45,6 +45,7 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity, M extend
     @Inject(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
             at = @At("RETURN"))
     private void realisticdismemberment$end(T entity, float yaw, float partialTick, PoseStack poseStack, MultiBufferSource buffers, int light, CallbackInfo ci) {
+        net.realisticdismemberment.client.combat.WeaponAnimationController.renderTrail(entity, partialTick, poseStack, buffers);
         LivingBodyRenderer.endRender(entity);
     }
 }

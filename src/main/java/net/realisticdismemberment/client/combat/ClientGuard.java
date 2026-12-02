@@ -31,6 +31,14 @@ public final class ClientGuard {
     private static final Map<Integer, Remote> STATES = new HashMap<>();
     private static boolean sentBlocking;
     private static boolean localBlocking;
+    /** Per entity: whether its guard is up and since when (client ms), for the raise/lower transition. */
+    private record Change(boolean up, long at) {}
+    private static final Map<Integer, Change> CHANGES = new HashMap<>();
+    /** Per entity: the last block/parry/break it made and when (client ms), for the reaction animation. */
+    public record Impact(int kind, long at) {}
+    private static final Map<Integer, Impact> IMPACTS = new HashMap<>();
+    private static final long RAISE_MS = 120;
+    private static final long LOWER_MS = 170;
 
     private ClientGuard() {}
 
@@ -40,6 +48,8 @@ public final class ClientGuard {
         NeoForge.EVENT_BUS.addListener(ClientGuard::onHud);
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> {
             STATES.clear();
+            CHANGES.clear();
+            IMPACTS.clear();
             sentBlocking = false;
             localBlocking = false;
         });
@@ -79,6 +89,9 @@ public final class ClientGuard {
         if (ClientAttackController.busy()) {
             want = false; // attacking lowers the guard
         }
+        if (want != localBlocking) {
+            CHANGES.put(mc.player.getId(), new Change(want, AnimClock.now()));
+        }
         localBlocking = want;
         if (want != sentBlocking && mc.getConnection().hasChannel(GuardInputPayload.TYPE)) {
             PacketDistributor.sendToServer(new GuardInputPayload(want));
@@ -87,10 +100,71 @@ public final class ClientGuard {
     }
 
     public static void onSync(GuardSyncPayload payload) {
-        STATES.put(payload.entityId(), new Remote(payload.flags(), payload.stamina()));
+        Remote before = STATES.put(payload.entityId(), new Remote(payload.flags(), payload.stamina()));
+        boolean up = (payload.flags() & GuardSyncPayload.BLOCKING) != 0;
+        boolean wasUp = before != null && (before.flags() & GuardSyncPayload.BLOCKING) != 0;
+        Minecraft mc = Minecraft.getInstance();
+        if (up != wasUp && (mc.player == null || payload.entityId() != mc.player.getId())) {
+            CHANGES.put(payload.entityId(), new Change(up, AnimClock.now()));
+        }
+    }
+
+    /**
+     * How far the entity's guard is raised, 0..1, eased: it snaps up (with a small overshoot, like a weapon brought
+     * up hard and stopped) and sinks down more slowly.
+     */
+    public static float guardBlend(Entity entity) {
+        boolean up = isBlocking(entity);
+        Change c = CHANGES.get(entity.getId());
+        if (c == null || c.up() != up) {
+            return up ? 1.0F : 0.0F;
+        }
+        long since = AnimClock.now() - c.at();
+        if (up) {
+            float t = Math.min(1.0F, since / (float) RAISE_MS);
+            float back = 1.4F;
+            float u = t - 1.0F;
+            return 1.0F + (back + 1.0F) * u * u * u + back * u * u; // ease-out-back
+        }
+        float t = Math.min(1.0F, since / (float) LOWER_MS);
+        return 1.0F - t * t * (3.0F - 2.0F * t);
+    }
+
+    /** The entity's latest guard reaction, or null. */
+    @org.jetbrains.annotations.Nullable
+    public static Impact impact(Entity entity) {
+        return IMPACTS.get(entity.getId());
+    }
+
+    /** Visual checks: forced guard states (entity id to raised), taking precedence over the real ones. */
+    private static final Map<Integer, Boolean> DEBUG_GUARD = new HashMap<>();
+
+    /** Visual checks: raises or lowers an entity's drawn guard at a given animation time. */
+    public static void debugGuard(int entityId, boolean up, long at) {
+        DEBUG_GUARD.put(entityId, up);
+        CHANGES.put(entityId, new Change(up, at));
+    }
+
+    /** Visual checks: a guard reaction (GuardEffectPayload kind) at a given animation time; kind &lt; 0 clears it. */
+    public static void debugImpact(int entityId, int kind, long at) {
+        if (kind < 0) {
+            IMPACTS.remove(entityId);
+        } else {
+            IMPACTS.put(entityId, new Impact(kind, at));
+        }
+    }
+
+    public static void debugClear() {
+        DEBUG_GUARD.clear();
+        IMPACTS.clear();
+        CHANGES.clear();
     }
 
     public static boolean isBlocking(Entity entity) {
+        Boolean forced = DEBUG_GUARD.get(entity.getId());
+        if (forced != null) {
+            return forced;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (mc.player != null && entity == mc.player) {
             return localBlocking;
@@ -104,6 +178,7 @@ public final class ClientGuard {
         if (mc.level == null) {
             return;
         }
+        IMPACTS.put(payload.entityId(), new Impact(payload.kind(), AnimClock.now()));
         var level = mc.level;
         double x = payload.x();
         double y = payload.y();
