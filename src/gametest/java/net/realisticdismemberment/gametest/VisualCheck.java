@@ -98,7 +98,8 @@ public final class VisualCheck {
             || "efcombat".equals(System.getProperty("realisticdismemberment.visualcheck"))
             || "guard".equals(System.getProperty("realisticdismemberment.visualcheck"))
             || "anim".equals(System.getProperty("realisticdismemberment.visualcheck"))
-            || "mobfight".equals(System.getProperty("realisticdismemberment.visualcheck"));
+            || "mobfight".equals(System.getProperty("realisticdismemberment.visualcheck"))
+            || "soak".equals(System.getProperty("realisticdismemberment.visualcheck"));
 
     private static final List<Step> SCRIPT = COMBAT ? List.of() : GALLERY ? gallery() : CORE ? core() : List.of(
             new Step(40, List.of(

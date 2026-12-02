@@ -30,7 +30,6 @@ import net.minecraft.world.item.TieredItem;
 import net.minecraft.world.item.Tiers;
 import net.minecraft.world.item.TridentItem;
 import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -147,7 +146,7 @@ public final class WeaponStatsRegistry {
         if (sharpness == null) {
             return 1.0F;
         }
-        int lvl = EnchantmentHelper.getItemEnchantmentLevel(sharpness, stack);
+        int lvl = stack.getEnchantmentLevel(sharpness); // NeoForge: includes enchantments other mods add
         return 1.0F + 0.08F * Mth.clamp(lvl, 0, 10);
     }
 

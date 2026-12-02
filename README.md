@@ -8,7 +8,7 @@
 
 ## Скачать
 
-Готовый файл: [`release/realisticdismemberment-0.8.1.jar`](https://github.com/vladosiwe-dotcom/DismembermentServer/raw/claude/affectionate-faraday-oyb65q/release/realisticdismemberment-0.8.1.jar)
+Готовый файл: [`release/realisticdismemberment-0.8.2.jar`](https://github.com/vladosiwe-dotcom/DismembermentServer/raw/claude/affectionate-faraday-oyb65q/release/realisticdismemberment-0.8.2.jar)
 (сервер и клиенты). Что нового — `CHANGELOG.md`, полный отчёт — `docs/REPORT_0.8.0.md` (своя система без Epic Fight, звуки, анимации, совместимость), `docs/REPORT_0.7.0.md` (мобы с оружием, стойки), `docs/REPORT_0.6.1.md` (анимации), `docs/REPORT_0.6.0.md` (блок, парирование).
 
 ## Направленный бой (0.5.0)
