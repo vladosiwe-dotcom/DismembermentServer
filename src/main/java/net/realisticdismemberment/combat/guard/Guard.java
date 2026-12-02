@@ -243,7 +243,7 @@ public final class Guard {
 
     // ------------------------------------------------------------------ blows
 
-    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onIncoming(LivingIncomingDamageEvent event) {
         LivingEntity defender = event.getEntity();
         DamageSource source = event.getSource();

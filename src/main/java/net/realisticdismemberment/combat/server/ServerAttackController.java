@@ -88,6 +88,8 @@ public final class ServerAttackController {
         final int activeTicks;
         final ItemStack weapon;
         boolean heavy;
+        /** Position of this blow in its combo (0 = first). */
+        int combo;
         final Set<Integer> struck = new HashSet<>();
         /** Creatures in which the blade got stuck (torso, head, uncut neck): nothing behind is reached in them. */
         final Set<Integer> stopped = new HashSet<>();
@@ -137,6 +139,58 @@ public final class ServerAttackController {
 
     private static PlayerCombat combat(Player player) {
         return PLAYERS.computeIfAbsent(player, p -> new PlayerCombat());
+    }
+
+    // ------------------------------------------------------------------ balance
+
+    /**
+     * The multiplier on the player's vanilla attack damage for one directional blow:
+     * <ul>
+     * <li>charge: a quick blow {@code quickAttackDamage}, a charged one up to {@code chargedAttackDamage}; a heavy blow
+     * {@code heavyDamage} instead (not on top of it);</li>
+     * <li>combo: each further blow of a combo {@code comboDamageFalloff} less;</li>
+     * <li>weapon ({@link WeaponCombatProfile#damageScale}) and stance;</li>
+     * <li>pace ({@link #vanillaPace}): quick blows of weapons that are slow in vanilla hit softer, so that the damage
+     * per second of fast swinging stays near vanilla's; the fuller the charge, the less it applies (a fully charged
+     * blow takes about as long as a vanilla swing of the weapon).</li>
+     * </ul>
+     */
+    public static float damageMultiplier(Player player, WeaponCombatProfile profile, float charge, boolean heavy, int comboIndex) {
+        double base = heavy ? DismembermentConfig.HEAVY_DAMAGE.get()
+                : Mth.lerp(charge, DismembermentConfig.QUICK_ATTACK_DAMAGE.get(), DismembermentConfig.CHARGED_ATTACK_DAMAGE.get());
+        double combo = Math.max(0.3, 1.0 - DismembermentConfig.COMBO_DAMAGE_FALLOFF.get() * Math.max(0, comboIndex));
+        double pace = heavy ? 1.0 : Mth.lerp(charge, vanillaPace(player, profile), 1.0F);
+        double weapon = base * profile.damageScale() * pace;
+        if (heavy && DismembermentConfig.MATCH_VANILLA_PACE.get()) {
+            // heavy blows one after another: no more than ~1.1x vanilla's damage per second for this weapon
+            // (a mace is slow in vanilla: its heavy blow is about one vanilla mace swing)
+            double cycle = (windupMaxMs(profile) + 50 + activeMs(profile) + recoveryMs(profile)) / 1000.0;
+            weapon = Math.min(weapon, 1.1 * cycle * player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED));
+        }
+        return (float) (weapon * combo * Guard.mods(player).damage());
+    }
+
+    /** Average time (ms) per blow of a full combo of quick blows with this weapon, recovery included. */
+    public static float comboMsPerBlow(WeaponCombatProfile p) {
+        int n = Math.max(1, DismembermentConfig.COMBO_MAX.get());
+        float first = windupMinMs(p) + 50 + activeMs(p);
+        float chained = windupMinMs(p) * 0.7F + 50 + activeMs(p);
+        return (first + (n - 1) * chained + recoveryMs(p)) / n;
+    }
+
+    /**
+     * How fast this weapon is swung here compared with vanilla, relative to the sword (where the damage values are
+     * calibrated): (our time per quick blow x the weapon's vanilla attacks per second), divided by the same for a sword
+     * at vanilla's 1.6 attacks per second. 1 for a sword, below 1 for weapons slow in vanilla (axe, mace).
+     */
+    public static float vanillaPace(Player player, WeaponCombatProfile profile) {
+        if (!DismembermentConfig.MATCH_VANILLA_PACE.get()) {
+            return 1.0F;
+        }
+        double speed = player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED);
+        float ours = comboMsPerBlow(profile) / 1000.0F * (float) speed;
+        float sword = comboMsPerBlow(WeaponCombatProfile.defaults(net.realisticdismemberment.combat.weapons.WeaponType.SWORD)) / 1000.0F * 1.6F;
+        return Mth.clamp(ours / sword, 0.4F, 1.25F);
     }
 
     public static int windupMinMs(WeaponCombatProfile p) {
@@ -215,7 +269,7 @@ public final class ServerAttackController {
         Guard.setBlocking(player, false); // attacking lowers the guard
         boolean riposte = Guard.consumeRiposte(player);
         c.combo = combo ? c.combo + 1 : 0;
-        c.windupScale = (riposte ? 0.5F : combo ? 0.6F : 1.0F) * stance.windup();
+        c.windupScale = (riposte ? 0.5F : combo ? 0.7F : 1.0F) * stance.windup();
         c.kind = (riposte ? "riposte " : "") + (combo ? "combo " + (c.combo + 1) : "");
         c.lastAttackId = payload.attackId();
         c.startedId = payload.attackId();
@@ -307,6 +361,7 @@ public final class ServerAttackController {
         long activeStart = now + 1; // release: the blade starts moving next tick
         Swing swing = new Swing(payload.attackId(), direction, centre, profile, charge, activeStart, activeTicks, player.getMainHandItem().copy());
         swing.heavy = heavy;
+        swing.combo = c.combo;
         swing.focus = focus;
         swing.log.add(String.format("dir=%s charge=%.2f held=%dms lock=%s%s%s", direction, charge, heldMs, lock, heavy ? " HEAVY" : "",
                 c.kind.isEmpty() ? "" : " " + c.kind.trim()));
@@ -408,8 +463,7 @@ public final class ServerAttackController {
         HitInfo hit = contact.part() == null ? null : hitInfo(player, swing, contact);
         if (swing.struck.add(id)) {
             // first contact with this creature: the one real attack of this swing
-            float damageScale = (float) (Mth.lerp(swing.charge, DismembermentConfig.QUICK_ATTACK_DAMAGE.get(), DismembermentConfig.CHARGED_ATTACK_DAMAGE.get())
-                    * swing.profile.damageScale() * (swing.heavy ? DismembermentConfig.HEAVY_DAMAGE.get() : 1.0) * Guard.mods(player).damage());
+            float damageScale = damageMultiplier(player, swing.profile, swing.charge, swing.heavy, swing.combo);
             player.attackStrengthTicker = 10000; // the swing's own timing replaces the vanilla cooldown
             target.invulnerableTime = 0; // and the hurt cooldown: a combo's next blow lands in full (one strike per creature per swing)
             float dealt = DirectionalHits.strike(player, target, hit, damageScale, swing.heavy, () -> player.attack(target));

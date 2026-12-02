@@ -272,7 +272,8 @@ public final class MobAttackController {
         Mob previous = striking;
         striking = mob;
         try {
-            DirectionalHits.strike(mob, target, hit, Guard.mods(mob).damage(), false, () -> mob.doHurtTarget(target));
+            DirectionalHits.strike(mob, target, hit, Guard.mods(mob).damage() * DismembermentConfig.MOB_BLOW_DAMAGE.get().floatValue(), false,
+                    () -> mob.doHurtTarget(target));
         } finally {
             striking = previous;
         }

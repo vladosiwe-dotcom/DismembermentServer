@@ -104,7 +104,8 @@ public final class DirectionalHits implements HitContextProvider {
         return current.hit();
     }
 
-    @SubscribeEvent(priority = EventPriority.HIGH)
+    /** First of all damage handlers: the guard ({@code HIGH}) must see the blow's real damage, multipliers applied. */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onIncoming(LivingIncomingDamageEvent event) {
         if (matches(event.getEntity(), event.getSource())) {
             event.setAmount(event.getAmount() * current.damageScale());
@@ -115,6 +116,21 @@ public final class DirectionalHits implements HitContextProvider {
     public static void onDamaged(LivingDamageEvent.Post event) {
         if (matches(event.getEntity(), event.getSource())) {
             dealt += event.getNewDamage();
+        }
+    }
+
+    /** A heavy blow is the big hit already: no vanilla critical on top; other directional crits are milder. */
+    @SubscribeEvent
+    public static void onCritical(net.neoforged.neoforge.event.entity.player.CriticalHitEvent event) {
+        Current c = current;
+        if (c == null || c.attacker() != event.getEntity() || !event.isCriticalHit()) {
+            return;
+        }
+        if (c.heavy()) {
+            event.setCriticalHit(false);
+        } else {
+            event.setDamageMultiplier(Math.min(event.getDamageMultiplier(),
+                    net.realisticdismemberment.config.DismembermentConfig.DIRECTIONAL_CRIT_MULTIPLIER.get().floatValue()));
         }
     }
 

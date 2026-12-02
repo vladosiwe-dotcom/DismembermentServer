@@ -133,8 +133,10 @@ public final class MobCombatGameTests {
         Zombie unguarded = victim(helper, 2.5);
         Zombie guarded = victim(helper, 6.5);
         helper.assertTrue(Guard.setBlocking(guarded, true), "guard up");
-        open.doHurtTarget(unguarded);
-        other.doHurtTarget(guarded);
+        // the same blow (a thrust at the trunk) for both, so the body part, and its damage multiplier, is the same
+        var profile = WeaponProfileRegistry.of(open.getMainHandItem());
+        MobAttackController.start(open, unguarded, profile, net.realisticdismemberment.combat.direction.AttackDirection.STAB);
+        MobAttackController.start(other, guarded, profile, net.realisticdismemberment.combat.direction.AttackDirection.STAB);
         helper.succeedWhen(() -> {
             helper.assertTrue(unguarded.getHealth() < 200.0F, "the open player was hit");
             helper.assertTrue(saw(guarded, GuardEffectPayload.BLOCK), "blocked");

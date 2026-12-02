@@ -8,7 +8,7 @@
 
 ## Скачать
 
-Готовый файл: [`release/realisticdismemberment-0.8.0.jar`](https://github.com/vladosiwe-dotcom/DismembermentServer/raw/claude/affectionate-faraday-oyb65q/release/realisticdismemberment-0.8.0.jar)
+Готовый файл: [`release/realisticdismemberment-0.8.1.jar`](https://github.com/vladosiwe-dotcom/DismembermentServer/raw/claude/affectionate-faraday-oyb65q/release/realisticdismemberment-0.8.1.jar)
 (сервер и клиенты). Что нового — `CHANGELOG.md`, полный отчёт — `docs/REPORT_0.8.0.md` (своя система без Epic Fight, звуки, анимации, совместимость), `docs/REPORT_0.7.0.md` (мобы с оружием, стойки), `docs/REPORT_0.6.1.md` (анимации), `docs/REPORT_0.6.0.md` (блок, парирование).
 
 ## Направленный бой (0.5.0)
@@ -234,6 +234,8 @@ xvfb-run -a ./gradlew runMpClientB
   `guardBreakTicks`, `riposteWindowTicks`, `mobsGuard`, `mobBlockChance`, `mobParryChance`.
 - Новое в 0.7.0: в `guard` — `stances`; раздел `mobCombat` — `directionalAttacks`, `windupMultiplier`, `spawnWithWeapons`,
   `zombieWeaponChance`, `skeletonMeleeChance`, `mobStanceChance`. Клиент: `weaponTrails`, `cameraMotion`.
+- Новое в 0.8.1 (баланс): в `directionalCombat` — `matchVanillaPace`, `comboDamageFalloff`, `criticalHitMultiplier`;
+  в `mobCombat` — `mobBlowDamage`. Таблица урона по оружиям — в `CHANGELOG.md`.
 - `config/realisticdismemberment-client.toml`: эффекты, интенсивность крови, пятна и их время жизни, раны на моделях,
   скрытие отрубленных частей, судороги, анимации травм, тяжёлые удары, громкость, лимит частиц на удар.
 - Теги данных: `realisticdismemberment:blacklist` и `realisticdismemberment:humanoids` (типы сущностей),

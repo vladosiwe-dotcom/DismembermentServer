@@ -41,12 +41,12 @@ public enum Stance {
             case NEUTRAL -> Mods.NONE;
             case OFFENSIVE -> switch (type) {
                 // sword: fast, deadly cuts
-                case SWORD -> new Mods(1.15F, 0.82F, 1.0F, 0.8F, 0.7F, 1.1F, 1.0F, 1.0F);
+                case SWORD -> new Mods(1.1F, 0.85F, 1.0F, 0.8F, 0.7F, 1.1F, 1.0F, 1.0F);
                 // axe: heavy blows that break guards, but slow to recover the block
-                case AXE -> new Mods(1.2F, 0.95F, 1.0F, 0.75F, 0.6F, 1.1F, 1.5F, 1.0F);
-                case MACE -> new Mods(1.2F, 0.95F, 1.0F, 0.75F, 0.6F, 1.1F, 1.6F, 1.0F);
-                case DAGGER -> new Mods(1.1F, 0.75F, 1.0F, 0.8F, 0.8F, 1.15F, 1.0F, 1.05F);
-                default -> new Mods(1.12F, 0.88F, 1.0F, 0.8F, 0.7F, 1.1F, 1.15F, 1.0F);
+                case AXE -> new Mods(1.12F, 0.95F, 1.0F, 0.75F, 0.6F, 1.1F, 1.5F, 1.0F);
+                case MACE -> new Mods(1.12F, 0.95F, 1.0F, 0.75F, 0.6F, 1.1F, 1.6F, 1.0F);
+                case DAGGER -> new Mods(1.08F, 0.8F, 1.0F, 0.8F, 0.8F, 1.15F, 1.0F, 1.05F);
+                default -> new Mods(1.08F, 0.9F, 1.0F, 0.8F, 0.7F, 1.1F, 1.15F, 1.0F);
             };
             case DEFENSIVE -> switch (type) {
                 // sword: the parrying weapon

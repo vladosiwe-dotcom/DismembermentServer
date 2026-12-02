@@ -21,9 +21,10 @@ import net.realisticdismemberment.config.DismembermentConfig;
  * to melee by itself), and armed mobs may take a stance.
  */
 public final class MobArmory {
-    private static final Item[] ZOMBIE_WEAPONS = {Items.WOODEN_SWORD, Items.STONE_SWORD, Items.STONE_SWORD, Items.IRON_SWORD, Items.GOLDEN_SWORD,
-            Items.WOODEN_AXE, Items.STONE_AXE, Items.STONE_AXE, Items.IRON_AXE};
-    private static final Item[] SKELETON_WEAPONS = {Items.STONE_SWORD, Items.IRON_SWORD, Items.IRON_SWORD, Items.STONE_AXE, Items.IRON_AXE};
+    // mostly poor weapons: an armed zombie should be a threat to read and parry, not a one-shot
+    private static final Item[] ZOMBIE_WEAPONS = {Items.WOODEN_SWORD, Items.WOODEN_SWORD, Items.STONE_SWORD, Items.STONE_SWORD, Items.STONE_SWORD,
+            Items.GOLDEN_SWORD, Items.GOLDEN_SWORD, Items.WOODEN_AXE, Items.IRON_SWORD};
+    private static final Item[] SKELETON_WEAPONS = {Items.STONE_SWORD, Items.STONE_SWORD, Items.STONE_SWORD, Items.IRON_SWORD, Items.WOODEN_AXE};
 
     private MobArmory() {}
 
