@@ -200,7 +200,7 @@ public final class ServerAttackController {
             refusal = "previous attack not recovered (" + (c.readyTick - now) + " ticks left)";
         }
         if (refusal == null && recovering && !combo) {
-            refusal = "combo limit reached (" + c.combo + ")";
+            refusal = "combo limit reached (" + (c.combo + 1) + " attacks)";
         }
         float cost = DismembermentConfig.LIGHT_ATTACK_STAMINA.get().floatValue() * (combo ? 0.75F : 1.0F);
         if (refusal == null && !Guard.spend(player, cost)) {
@@ -409,6 +409,7 @@ public final class ServerAttackController {
             float damageScale = (float) (Mth.lerp(swing.charge, DismembermentConfig.QUICK_ATTACK_DAMAGE.get(), DismembermentConfig.CHARGED_ATTACK_DAMAGE.get())
                     * swing.profile.damageScale() * (swing.heavy ? DismembermentConfig.HEAVY_DAMAGE.get() : 1.0));
             player.attackStrengthTicker = 10000; // the swing's own timing replaces the vanilla cooldown
+            target.invulnerableTime = 0; // and the hurt cooldown: a combo's next blow lands in full (one strike per creature per swing)
             float dealt = DirectionalHits.strike(player, target, hit, damageScale, swing.heavy, () -> player.attack(target));
             String guarded = DirectionalHits.lastGuardOutcome();
             if (guarded != null) {

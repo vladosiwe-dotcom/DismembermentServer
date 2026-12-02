@@ -211,13 +211,15 @@ public final class Guard {
         }
         HitInfo hit = DirectionalHits.currentHit(defender, source);
         Vec3 point = hit != null ? hit.point() : attacker.position().add(0.0, attacker.getBbHeight() * 0.7, 0.0);
-        Vec3 eye = defender.getEyePosition();
-        Vec3 look = defender.getViewVector(1.0F);
-        Vec3 toBlow = point.subtract(eye);
-        if (toBlow.lengthSqr() < 1.0E-4) {
-            toBlow = attacker.getEyePosition().subtract(eye);
+        // the guard covers a horizontal cone in front of the defender: where does the blow come from?
+        Vec3 from = attacker.position().subtract(defender.position());
+        Vec3 flat = new Vec3(from.x, 0.0, from.z);
+        float yaw = defender.getYHeadRot();
+        Vec3 facing = new Vec3(-Mth.sin(yaw * Mth.DEG_TO_RAD), 0.0, Mth.cos(yaw * Mth.DEG_TO_RAD));
+        double angle = flat.lengthSqr() < 1.0E-4 ? 0.0 : Math.toDegrees(Math.acos(Mth.clamp(flat.normalize().dot(facing), -1.0, 1.0)));
+        if (Boolean.getBoolean("realisticdismemberment.traceCombat")) {
+            net.realisticdismemberment.RealisticDismemberment.LOGGER.info("[trace] guard {} blow from {} deg ({})", defender, Math.round(angle), hit);
         }
-        double angle = Math.toDegrees(Math.acos(Mth.clamp(toBlow.normalize().dot(look), -1.0, 1.0)));
         if (angle > DismembermentConfig.BLOCK_ANGLE.get()) {
             return; // the blow comes from where the guard is not
         }
@@ -230,7 +232,7 @@ public final class Guard {
             event.setCanceled(true);
             spend(defender, DismembermentConfig.PARRY_STAMINA.get().floatValue());
             s.riposteUntil = now + DismembermentConfig.RIPOSTE_WINDOW_TICKS.get();
-            CombatStates.stagger(attacker, DismembermentConfig.PARRY_STAGGER_TICKS.get());
+            CombatStates.combatStagger(attacker, DismembermentConfig.PARRY_STAGGER_TICKS.get());
             if (attacker instanceof Player player) {
                 ServerAttackController.interrupt(player, "parried");
             }
@@ -254,7 +256,7 @@ public final class Guard {
             s.lastSpend = now;
             s.blocking = false;
             s.brokenUntil = now + DismembermentConfig.GUARD_BREAK_TICKS.get();
-            CombatStates.stagger(defender, DismembermentConfig.GUARD_BREAK_TICKS.get());
+            CombatStates.combatStagger(defender, DismembermentConfig.GUARD_BREAK_TICKS.get());
             event.setAmount(amount - absorbed);
             DirectionalHits.reportGuard("broke");
             effect(defender, GuardEffectPayload.BREAK, point);

@@ -545,6 +545,8 @@ public final class DirectionalCombatGameTests {
                 // an ordinary zombie: part health follows the creature's health
                 zombie.getAttribute(Attributes.MAX_HEALTH).setBaseValue(20.0);
                 zombie.setHealth(20.0F);
+                // the rates are about the blade, not about stamina (0.6.0): each trial starts rested
+                net.realisticdismemberment.combat.guard.Guard.setStamina(player, 1000.0F);
                 driver.swing(player, zombie, BodyPart.RIGHT_FOREARM, AttackDirection.OVERHEAD, 14, r -> {
                     if (BodyStates.get(zombie).isSevered(BodyPart.RIGHT_FOREARM) || BodyStates.get(zombie).isSevered(BodyPart.RIGHT_ARM)) {
                         severed[index]++;

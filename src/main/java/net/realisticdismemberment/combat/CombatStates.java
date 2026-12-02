@@ -146,16 +146,24 @@ public final class CombatStates {
 
     /** Staggers the entity for {@code ticks}; longer staggers replace shorter ones. Server side. */
     public static void stagger(LivingEntity entity, int ticks) {
-        startTimed(entity, CombatState.STAGGER, ticks);
+        startTimed(entity, CombatState.STAGGER, ticks, false);
+    }
+
+    /**
+     * A stagger from the fight itself (parried, guard broken): it applies to players too, even where player injuries
+     * are switched off, since it is part of how blocking and parrying work rather than a wound.
+     */
+    public static void combatStagger(LivingEntity entity, int ticks) {
+        startTimed(entity, CombatState.STAGGER, ticks, true);
     }
 
     /** Knocks the entity down for {@code ticks}. Server side. */
     public static void knockDown(LivingEntity entity, int ticks) {
-        startTimed(entity, CombatState.KNOCKDOWN, ticks);
+        startTimed(entity, CombatState.KNOCKDOWN, ticks, false);
     }
 
-    private static void startTimed(LivingEntity entity, CombatState state, int ticks) {
-        if (entity.level().isClientSide || ticks <= 0 || !net.realisticdismemberment.core.ParticipationPolicy.participates(entity)) {
+    private static void startTimed(LivingEntity entity, CombatState state, int ticks, boolean combat) {
+        if (entity.level().isClientSide || ticks <= 0 || (!combat && !net.realisticdismemberment.core.ParticipationPolicy.participates(entity))) {
             return;
         }
         Timers timers = SERVER.computeIfAbsent(entity, e -> new Timers());
@@ -212,7 +220,14 @@ public final class CombatStates {
 
     /** Re-applies attribute effects and pose, and syncs the flags when they changed. Server side. */
     public static void refresh(LivingEntity entity) {
-        if (entity.level().isClientSide || !net.realisticdismemberment.core.ParticipationPolicy.participates(entity)) {
+        if (entity.level().isClientSide) {
+            return;
+        }
+        if (!net.realisticdismemberment.core.ParticipationPolicy.participates(entity)) {
+            // only fight staggers (parry, guard break) reach a player without injuries: no slowdown, just the state
+            if (SERVER.containsKey(entity)) {
+                sync(entity, states(entity), false);
+            }
             return;
         }
         Set<CombatState> states = states(entity);
