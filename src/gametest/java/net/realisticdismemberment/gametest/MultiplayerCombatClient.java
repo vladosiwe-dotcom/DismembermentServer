@@ -28,8 +28,6 @@ public final class MultiplayerCombatClient {
     private static BodyPart aim;
     private static AttackDirection direction;
     private static int step = -1;
-    private static int efStep = -1;
-    private static int efClicks;
     /** Attacks go at the other player instead of the zombie (guard scenario). */
     private static boolean pvp;
     /** Ticks left to hold the use key (the guard). */
@@ -44,21 +42,7 @@ public final class MultiplayerCombatClient {
         }
         String text = event.getMessage().getString();
         Minecraft mc = Minecraft.getInstance();
-        if (text.contains("RD_EFHIT ")) {
-            String[] parts = text.substring(text.indexOf("RD_EFHIT ")).split(" ");
-            aim = BodyPart.valueOf(parts[1]);
-            efClicks = Integer.parseInt(parts[2]);
-            efStep = 0;
-            RealisticDismemberment.LOGGER.info("MP-CLIENT {} attacks with Epic Fight aiming at {}", mc.getUser().getName(), aim);
-        } else if (text.contains("RD_FORGE_AIM")) {
-            Zombie zombie = target(mc);
-            if (zombie != null) {
-                // the player looks at the zombie's legs but claims its head, then claims an arm that is already cut off
-                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new net.realisticdismemberment.combat.aim.AimPayload(zombie.getId(), BodyPart.HEAD.ordinal()));
-                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new net.realisticdismemberment.combat.aim.AimPayload(zombie.getId(), BodyPart.LEFT_FOREARM.ordinal()));
-                RealisticDismemberment.LOGGER.info("MP-CLIENT {} sent forged aim reports", mc.getUser().getName());
-            }
-        } else if (text.contains("RD_GUARD ")) {
+        if (text.contains("RD_GUARD ")) {
             guardTicks = Integer.parseInt(text.substring(text.indexOf("RD_GUARD ")).split(" ")[1]);
             KeyMapping.set(mc.options.keyUse.getKey(), true);
             RealisticDismemberment.LOGGER.info("MP-CLIENT {} raises its guard for {} ticks", mc.getUser().getName(), guardTicks);
@@ -75,10 +59,6 @@ public final class MultiplayerCombatClient {
             direction = AttackDirection.valueOf(parts[2]);
             step = 0;
             RealisticDismemberment.LOGGER.info("MP-CLIENT {} attacks {} with {}", mc.getUser().getName(), aim, direction);
-        } else if (text.contains("RD_FORGE_EF")) {
-            // in Epic Fight battle mode: a directional start the server must refuse
-            ClientAttackController.sendRaw(new AttackStartPayload(900000));
-            RealisticDismemberment.LOGGER.info("MP-CLIENT {} sent a directional start while in Epic Fight mode", mc.getUser().getName());
         } else if (text.contains("RD_FORGE")) {
             Zombie zombie = target(mc);
             int id = zombie == null ? -1 : zombie.getId();
@@ -115,19 +95,6 @@ public final class MultiplayerCombatClient {
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Pre event) {
         Minecraft mc = Minecraft.getInstance();
-        if (ENABLED && efStep >= 0 && mc.player != null) {
-            // Epic Fight battle mode: aim, then a real click on the attack key (Epic Fight plays its own attack)
-            efStep++;
-            if (efStep % 14 == 2) {
-                aimAt(mc);
-            }
-            if (efStep % 14 == 5) {
-                KeyMapping.click(mc.options.keyAttack.getKey());
-            }
-            if (efStep > efClicks * 14) {
-                efStep = -1;
-            }
-        }
         if (ENABLED && guardTicks > 0 && mc.player != null && --guardTicks == 0) {
             KeyMapping.set(mc.options.keyUse.getKey(), false);
             RealisticDismemberment.LOGGER.info("MP-CLIENT {} lowers its guard", mc.getUser().getName());

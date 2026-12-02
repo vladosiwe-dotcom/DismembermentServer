@@ -33,7 +33,7 @@ import net.realisticdismemberment.config.DismembermentConfig;
 
 /**
  * 0.7.0: armed mobs fight with directional blows (wound up, swept, dodgeable, blockable, parryable), spawn armed, and
- * stances change the fight. With Epic Fight all of it stays off (Epic Fight animates mob attacks itself).
+ * stances change the fight.
  */
 @GameTestHolder(RealisticDismemberment.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -44,22 +44,13 @@ public final class MobCombatGameTests {
 
     private MobCombatGameTests() {}
 
-    private static boolean epicFight(GameTestHelper helper) {
-        if (!net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
-            if (!listening) {
-                listening = true;
-                Guard.addListener((defender, kind, attacker, before, after) -> OUTCOMES.computeIfAbsent(defender, k -> new CopyOnWriteArrayList<>()).add(kind));
-            }
-            MobGuard.forcedBlock = false;
-            MobGuard.forcedParry = false;
-            return false;
+    private static void setup(GameTestHelper helper) {
+        if (!listening) {
+            listening = true;
+            Guard.addListener((defender, kind, attacker, before, after) -> OUTCOMES.computeIfAbsent(defender, k -> new CopyOnWriteArrayList<>()).add(kind));
         }
-        Zombie zombie = swordZombie(helper, 4.5);
-        helper.assertTrue(!MobAttackController.eligible(zombie), "Epic Fight animates mob attacks: no directional mob blows");
-        Guard.setStance(zombie, Stance.OFFENSIVE);
-        helper.assertTrue(Guard.stance(zombie) == Stance.NEUTRAL, "no stances next to Epic Fight");
-        helper.succeed();
-        return true;
+        MobGuard.forcedBlock = false;
+        MobGuard.forcedParry = false;
     }
 
     private static Zombie swordZombie(GameTestHelper helper, double x) {
@@ -102,9 +93,7 @@ public final class MobCombatGameTests {
     /** The vanilla instant hit becomes a visible swing; the blade lands only after the wind-up. */
     @GameTest(template = ARENA, timeoutTicks = 80, batch = "rd_mobcombat")
     public static void mobSwingsInsteadOfInstantHit(GameTestHelper helper) {
-        if (epicFight(helper)) {
-            return;
-        }
+        setup(helper);
         Zombie zombie = swordZombie(helper, 4.5);
         Zombie player = victim(helper, 4.5);
         helper.assertTrue(MobAttackController.eligible(zombie), "an armed zombie fights with directional blows");
@@ -123,9 +112,7 @@ public final class MobCombatGameTests {
     /** A player who steps out of reach during the wind-up is not hit. */
     @GameTest(template = ARENA, timeoutTicks = 80, batch = "rd_mobcombat")
     public static void mobSwingCanBeDodged(GameTestHelper helper) {
-        if (epicFight(helper)) {
-            return;
-        }
+        setup(helper);
         Zombie zombie = swordZombie(helper, 4.5);
         Zombie player = victim(helper, 4.5);
         zombie.doHurtTarget(player);
@@ -140,9 +127,7 @@ public final class MobCombatGameTests {
     /** A player holding the guard blocks the mob's blow. */
     @GameTest(template = ARENA, timeoutTicks = 80, batch = "rd_mobcombat")
     public static void playerBlocksMobBlow(GameTestHelper helper) {
-        if (epicFight(helper)) {
-            return;
-        }
+        setup(helper);
         Zombie open = swordZombie(helper, 2.5);
         Zombie other = swordZombie(helper, 6.5);
         Zombie unguarded = victim(helper, 2.5);
@@ -163,9 +148,7 @@ public final class MobCombatGameTests {
     /** A guard raised as the blow is released parries it: no damage, the mob staggers and its swing stops. */
     @GameTest(template = ARENA, timeoutTicks = 80, batch = "rd_mobcombat")
     public static void playerParriesMobBlow(GameTestHelper helper) {
-        if (epicFight(helper)) {
-            return;
-        }
+        setup(helper);
         Zombie zombie = swordZombie(helper, 4.5);
         Zombie player = victim(helper, 4.5);
         zombie.doHurtTarget(player);
@@ -187,9 +170,7 @@ public final class MobCombatGameTests {
     /** Unarmed mobs and mobs that are not humanoid fighters keep vanilla instant hits. */
     @GameTest(template = ARENA, timeoutTicks = 20, batch = "rd_mobcombat")
     public static void unarmedMobsHitAsInVanilla(GameTestHelper helper) {
-        if (epicFight(helper)) {
-            return;
-        }
+        setup(helper);
         Zombie zombie = swordZombie(helper, 4.5);
         zombie.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         Zombie player = victim(helper, 4.5);
@@ -204,9 +185,7 @@ public final class MobCombatGameTests {
     /** Zombies spawn with melee weapons, skeletons sometimes with a sword or axe instead of the bow. */
     @GameTest(template = ARENA, timeoutTicks = 20, batch = "rd_mobcombat_armory")
     public static void mobsSpawnArmed(GameTestHelper helper) {
-        if (epicFight(helper)) {
-            return;
-        }
+        setup(helper);
         double zombieChance = DismembermentConfig.ZOMBIE_WEAPON_CHANCE.get();
         double skeletonChance = DismembermentConfig.SKELETON_MELEE_CHANCE.get();
         try {
@@ -241,9 +220,7 @@ public final class MobCombatGameTests {
     /** The offensive stance hits harder, the defensive one softer. */
     @GameTest(template = ARENA, timeoutTicks = 100, batch = "rd_stances")
     public static void stancesChangeDamage(GameTestHelper helper) {
-        if (epicFight(helper)) {
-            return;
-        }
+        setup(helper);
         Stance[] stances = {Stance.NEUTRAL, Stance.OFFENSIVE, Stance.DEFENSIVE};
         float[] lost = new float[3];
         int[] done = {0};
@@ -270,9 +247,7 @@ public final class MobCombatGameTests {
     /** A sword in the defensive stance parries a blow that would only be blocked in the neutral stance. */
     @GameTest(template = ARENA, timeoutTicks = 40, batch = "rd_stances")
     public static void defensiveStanceParriesLater(GameTestHelper helper) {
-        if (epicFight(helper)) {
-            return;
-        }
+        setup(helper);
         Zombie neutral = swordZombie(helper, 2.5);
         Zombie defensive = swordZombie(helper, 6.5);
         Guard.setStance(defensive, Stance.DEFENSIVE);
@@ -293,9 +268,7 @@ public final class MobCombatGameTests {
     /** Stances follow the weapon: an axe in the offensive stance breaks a guard faster than a sword. */
     @GameTest(template = ARENA, timeoutTicks = 20, batch = "rd_stances")
     public static void stanceModifiersFollowTheWeapon(GameTestHelper helper) {
-        if (epicFight(helper)) {
-            return;
-        }
+        setup(helper);
         var sword = WeaponProfileRegistry.of(new ItemStack(Items.IRON_SWORD));
         var axe = WeaponProfileRegistry.of(new ItemStack(Items.IRON_AXE));
         helper.assertTrue(Stance.OFFENSIVE.mods(axe).guardDamage() > Stance.OFFENSIVE.mods(sword).guardDamage(), "axes break guards");

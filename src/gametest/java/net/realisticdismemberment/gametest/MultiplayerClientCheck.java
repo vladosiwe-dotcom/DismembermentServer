@@ -32,16 +32,6 @@ public final class MultiplayerClientCheck {
     private static int attackClicksLeft;
     private static int nextClick;
 
-    /** The server asks this client to attack with Epic Fight's own controls (a real click on the attack key). */
-    @SubscribeEvent
-    public static void onChat(net.neoforged.neoforge.client.event.ClientChatReceivedEvent event) {
-        if (ENABLED && event.getMessage().getString().contains("RD_EF_ATTACK")) {
-            attackClicksLeft = 10;
-            nextClick = ticks + 20;
-            RealisticDismemberment.LOGGER.info("MP-CLIENT {} starts Epic Fight attacks", Minecraft.getInstance().getUser().getName());
-        }
-    }
-
     private MultiplayerClientCheck() {}
 
     @SubscribeEvent

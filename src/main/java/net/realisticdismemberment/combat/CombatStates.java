@@ -194,7 +194,7 @@ public final class CombatStates {
         refresh(entity);
     }
 
-    /** Lets an integration record a state it started itself (e.g. Epic Fight's own knock-down animation). */
+    /** Lets an integration record a state it started itself (e.g. another mod's own knock-down animation). */
     public static void mirrorIntegrationState(LivingEntity entity, CombatState state, int ticks) {
         if (entity.level().isClientSide || ticks <= 0 || !net.realisticdismemberment.core.ParticipationPolicy.participates(entity)) {
             return;

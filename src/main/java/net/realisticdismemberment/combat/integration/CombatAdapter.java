@@ -4,8 +4,8 @@ import net.minecraft.world.entity.player.Player;
 
 /**
  * A combat system that owns a player's melee attacks. Exactly one adapter owns a player at any moment, so an attack
- * is never processed twice: when Epic Fight's battle mode owns the player, its own animations and colliders deliver
- * the attacks (located by its hit provider); otherwise the mod's directional attacks do.
+ * is never processed twice. The mod's own directional attacks are the default owner; another combat mod could register
+ * an adapter that takes players over.
  */
 public interface CombatAdapter {
     String name();

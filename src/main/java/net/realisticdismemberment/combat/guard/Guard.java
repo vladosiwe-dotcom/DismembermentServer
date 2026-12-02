@@ -29,7 +29,7 @@ import net.realisticdismemberment.hit.HitInfo;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Blocking, parrying and stamina, server side (the mod's own combat; off when Epic Fight is installed).
+ * Blocking, parrying and stamina, server side (the mod's own combat).
  * <ul>
  * <li>A defender holding a weapon raises its guard (players: the use key; mobs: {@link MobGuard}). The guard covers a
  * horizontal cone around where its head faces ({@code blockAngle}): a melee blow from an attacker inside that cone is
@@ -73,10 +73,9 @@ public final class Guard {
         LISTENERS.add(listener);
     }
 
-    /** True when blocking, parrying and stamina are in play (never next to Epic Fight). */
+    /** True when blocking, parrying and stamina are in play. */
     public static boolean active() {
-        return DismembermentConfig.active() && DismembermentConfig.GUARD_ENABLED.get() && DismembermentConfig.DIRECTIONAL_ENABLED.get()
-                && !net.neoforged.fml.ModList.get().isLoaded("epicfight");
+        return DismembermentConfig.active() && DismembermentConfig.GUARD_ENABLED.get() && DismembermentConfig.DIRECTIONAL_ENABLED.get();
     }
 
     private static State state(LivingEntity entity) {

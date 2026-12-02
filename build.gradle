@@ -98,15 +98,12 @@ neoForge {
     }
 }
 
-// Epic Fight is an OPTIONAL dependency: compiled against, never required at runtime.
-// Set -PwithEpicFight=false to run the dev game without it (exercises the vanilla fallback).
 configurations {
     localRuntime
     runtimeClasspath.extendsFrom localRuntime
 }
 
 dependencies {
-    compileOnly "maven.modrinth:epic-fight:${epicfight_version}"
     // Entity Model Features: only its public EMFAnimationApi is used, and only when the mod is installed
     compileOnly "maven.modrinth:entity-model-features:${emf_version}"
     compileOnly "maven.modrinth:entitytexturefeatures:${etf_version}"
@@ -118,9 +115,6 @@ dependencies {
     if (project.findProperty('withEmf') == 'true' || project.findProperty('withEtf') == 'true') {
         localRuntime "maven.modrinth:entitytexturefeatures:${etf_version}"
     }
-    if (project.findProperty('withEpicFight') != 'false') {
-        localRuntime "maven.modrinth:epic-fight:${epicfight_version}"
-    }
 }
 
 var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
@@ -130,7 +124,6 @@ var generateModMetadata = tasks.register('generateModMetadata', ProcessResources
             neo_version            : neo_version,
             neo_version_range      : neo_version_range,
             loader_version_range   : loader_version_range,
-            epicfight_version_range: epicfight_version_range,
             mod_id                 : mod_id,
             mod_name               : mod_name,
             mod_license            : mod_license,

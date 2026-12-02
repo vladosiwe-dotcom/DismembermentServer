@@ -19,8 +19,6 @@ import net.realisticdismemberment.api.DismembermentApi;
 import net.realisticdismemberment.bodypart.BodyLayout;
 import net.realisticdismemberment.bodypart.BodyPart;
 import net.realisticdismemberment.bodypart.BodyState;
-import net.realisticdismemberment.combat.aim.AimPayload;
-import net.realisticdismemberment.combat.aim.AimRegistry;
 import net.realisticdismemberment.combat.direction.AimFrame;
 import net.realisticdismemberment.core.BodyStates;
 import net.realisticdismemberment.core.DamageProcessor;
@@ -30,7 +28,7 @@ import net.realisticdismemberment.hit.BodyFrame;
 import net.realisticdismemberment.hit.HitInfo;
 import net.realisticdismemberment.hit.HitShape;
 
-/** 0.5.1: severed limbs stay severed (no second cut), and aiming (desiredTargetZone) is validated and never makes a hit. */
+/** Severed limbs stay severed: no second cut, no second piece. */
 @GameTestHolder(RealisticDismemberment.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class SeveredAndAimGameTests {
@@ -117,77 +115,6 @@ public final class SeveredAndAimGameTests {
         Zombie copy = (Zombie) EntityType.ZOMBIE.create(helper.getLevel());
         copy.load(tag);
         helper.assertTrue(BodyStates.get(copy).limbStatus(BodyPart.LEFT_ARM) == BodyState.LimbStatus.SEVERED, "SEVERED survives save and load");
-        helper.succeed();
-    }
-
-    // ------------------------------------------------------------------ aim (desiredTargetZone)
-
-    private static Player looker(GameTestHelper helper, Zombie zombie, BodyPart lookAt) {
-        Player player = helper.makeMockPlayer(GameType.SURVIVAL);
-        Vec3 at = helper.absoluteVec(new Vec3(4.5, 2.0, 3.9));
-        player.moveTo(at.x, at.y, at.z, 0.0F, 0.0F);
-        Vec3 aim = BodyFrame.of(zombie, BodyLayout.BIPED_ARMS_FORWARD, false).zoneCenter(lookAt);
-        float[] rotation = AimFrame.rotation(aim.subtract(player.getEyePosition()));
-        player.setYRot(rotation[0]);
-        player.setXRot(rotation[1]);
-        return player;
-    }
-
-    @GameTest(template = ARENA, timeoutTicks = 20)
-    public static void aimIsChecked(GameTestHelper helper) {
-        Zombie zombie = zombie(helper, 4.5);
-        Player player = looker(helper, zombie, BodyPart.RIGHT_LEG);
-        helper.assertTrue(AimRegistry.receive(player, new AimPayload(zombie.getId(), BodyPart.RIGHT_LEG.ordinal())) == null, "the part really looked at is accepted");
-        helper.assertTrue(AimRegistry.desired(player, zombie) == BodyPart.RIGHT_LEG, "and remembered");
-        helper.runAfterDelay(1, () -> {
-            // forged: the player looks at the leg but claims the head
-            String refused = AimRegistry.receive(player, new AimPayload(zombie.getId(), BodyPart.HEAD.ordinal()));
-            helper.assertTrue(refused != null && refused.contains("does not look"), "a part the player does not look at is refused: " + refused);
-            helper.assertTrue(AimRegistry.desired(player, zombie) == BodyPart.RIGHT_LEG, "the forged report did not replace the real aim");
-        });
-        helper.runAfterDelay(2, () -> {
-            DismembermentApi.sever(zombie, BodyPart.RIGHT_LEG, null);
-            helper.assertTrue(AimRegistry.desired(player, zombie) == null, "a part severed after aiming is no longer a target");
-            String refused = AimRegistry.receive(player, new AimPayload(zombie.getId(), BodyPart.RIGHT_LEG.ordinal()));
-            helper.assertTrue(refused != null && refused.contains("severed"), "a severed part cannot be aimed at: " + refused);
-        });
-        helper.runAfterDelay(3, () -> {
-            Zombie far = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new Vec3(4.5, 2.0, 8.8));
-            Player p2 = looker(helper, far, BodyPart.TORSO);
-            p2.moveTo(p2.getX(), p2.getY(), p2.getZ() - 6.0);
-            String refused = AimRegistry.receive(p2, new AimPayload(far.getId(), BodyPart.TORSO.ordinal()));
-            helper.assertTrue(refused != null && refused.contains("reach"), "a creature out of reach is refused: " + refused);
-            helper.succeed();
-        });
-    }
-
-    /** The aim chooses among the parts the real attack crossed and never adds one. */
-    @GameTest(template = ARENA, timeoutTicks = 10)
-    public static void aimNeverMakesAHit(GameTestHelper helper) {
-        if (!net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
-            helper.succeed(); // the selection lives in the Epic Fight adapter
-            return;
-        }
-        var choose = EpicFightTestSupport.chooser();
-        List<BodyPart> crossed = List.of(BodyPart.LEFT_FOREARM, BodyPart.TORSO, BodyPart.RIGHT_FOREARM);
-        helper.assertTrue(choose.apply(crossed, BodyPart.TORSO) == BodyPart.TORSO, "aimed part crossed: used");
-        helper.assertTrue(choose.apply(crossed, BodyPart.HEAD) == BodyPart.LEFT_FOREARM, "aimed part not crossed: the first part actually crossed");
-        helper.assertTrue(choose.apply(crossed, null) == BodyPart.LEFT_FOREARM, "no aim: the first part crossed");
-        helper.assertTrue(choose.apply(List.of(), BodyPart.HEAD) == null, "nothing crossed: no hit, whatever the aim");
-        helper.succeed();
-    }
-
-    /** An Epic Fight hit that carries no attack-animation data is not located by the crosshair (no vanilla fallback). */
-    @GameTest(template = ARENA, timeoutTicks = 10)
-    public static void epicFightHitsNeverFallBackToTheCrosshair(GameTestHelper helper) {
-        if (!net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
-            helper.succeed();
-            return;
-        }
-        Zombie target = zombie(helper, 4.5);
-        Zombie attacker = zombie(helper, 3.0);
-        var info = EpicFightTestSupport.resolveWithoutAnimation(target, attacker);
-        helper.assertTrue(info == null, "unlocated Epic Fight hit must stay unlocated, got " + info);
         helper.succeed();
     }
 

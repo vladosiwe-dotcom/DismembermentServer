@@ -33,7 +33,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * DismembermentCore: wires vanilla/NeoForge damage events to the body-part system.
  * <ol>
- *     <li>{@link LivingIncomingDamageEvent}: the hit is located (by Epic Fight, vanilla geometry or another provider)
+ *     <li>{@link LivingIncomingDamageEvent}: the hit is located (by the directional blade, vanilla geometry or another provider)
  *     and the health damage is scaled by the struck zone.</li>
  *     <li>{@link LivingDamageEvent.Post}: the damage actually taken is applied to the struck part(s).</li>
  * </ol>

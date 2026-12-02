@@ -23,8 +23,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Locates hits from vanilla information only: the attacker's eye ray, projectile trajectories, explosion
- * centres and falls. Used whenever no combat mod claims the damage, so the mod is fully functional without
- * Epic Fight.
+ * centres and falls. Used whenever no other provider (the directional blade) claims the damage.
  */
 public final class VanillaHitProvider implements HitContextProvider {
     public static final VanillaHitProvider INSTANCE = new VanillaHitProvider();

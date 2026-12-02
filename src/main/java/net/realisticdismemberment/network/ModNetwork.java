@@ -17,7 +17,7 @@ import net.realisticdismemberment.config.DismembermentConfig;
  * so clients cannot forge hits, damage or injuries.
  */
 public final class ModNetwork {
-    private static final String VERSION = "7";
+    private static final String VERSION = "8";
 
     private ModNetwork() {}
 
@@ -40,8 +40,6 @@ public final class ModNetwork {
                 net.realisticdismemberment.client.combat.ClientGuard.onEffect(payload);
             }
         });
-        registrar.playToServer(net.realisticdismemberment.combat.aim.AimPayload.TYPE, net.realisticdismemberment.combat.aim.AimPayload.STREAM_CODEC,
-                net.realisticdismemberment.combat.aim.AimRegistry::handle);
         registrar.playToServer(net.realisticdismemberment.combat.network.AttackStartPayload.TYPE, net.realisticdismemberment.combat.network.AttackStartPayload.STREAM_CODEC,
                 net.realisticdismemberment.combat.server.ServerAttackController::handleStart);
         registrar.playToServer(net.realisticdismemberment.combat.network.AttackReleasePayload.TYPE, net.realisticdismemberment.combat.network.AttackReleasePayload.STREAM_CODEC,

@@ -35,13 +35,10 @@ public final class MultiplayerCheck {
     private static int ticks = -1;
     private static Zombie zombie;
     private static Zombie zombie2;
-    private static Zombie zombie3;
     private static java.util.UUID id1;
     private static java.util.UUID id2;
     private static String before1;
     private static String before2;
-    private static final java.util.Map<String, Integer> EF_HITS = new java.util.concurrent.ConcurrentHashMap<>();
-    private static int efDamageEvents;
     private static boolean listening;
 
     private MultiplayerCheck() {}
@@ -165,27 +162,7 @@ public final class MultiplayerCheck {
                     report("reloaded far zombie", z2, level);
                 }
             }
-            case 600 -> {
-                if (net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
-                    listenEpicFight();
-                    zombie3 = spawnZombie(level, -6.5, 4.5, 0.0F);
-                    zombie3.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(400.0);
-                    zombie3.setHealth(400.0F);
-                    a.teleportTo(level, -6.5, -60, 6.3, 180.0F, 10.0F);
-                    b.teleportTo(level, -3.5, -60, 7.5, 135.0F, 10.0F);
-                    a.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_SWORD));
-                    EpicFightTestSupport.battleMode(a);
-                    a.sendSystemMessage(net.minecraft.network.chat.Component.literal("RD_EF_ATTACK"));
-                    log("Epic Fight: A switched to battle mode and asked to attack");
-                } else {
-                    log("Epic Fight not loaded: player combo check skipped");
-                }
-            }
             case 840 -> {
-                if (zombie3 != null) {
-                    log("Epic Fight player attacks on zombie3: located hits by source {} damage events {}", EF_HITS, efDamageEvents);
-                    report("zombie3 after Epic Fight attacks", zombie3, level);
-                }
                 report("final B", b, level);
                 log("final players online {}, B health {}", server.getPlayerCount(), b.getHealth());
             }
@@ -232,24 +209,6 @@ public final class MultiplayerCheck {
 
     private static String conditions(String described) {
         return described.replaceAll("\\([0-9.]+\\)", "");
-    }
-
-    private static void listenEpicFight() {
-        if (listening) {
-            return;
-        }
-        listening = true;
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.realisticdismemberment.api.BodyPartHitEvent e) -> {
-            if (e.getEntity() == zombie3) {
-                String key = e.getHit().source() + ":" + e.getHit().type() + ":" + e.getHit().part();
-                EF_HITS.merge(key, 1, Integer::sum);
-            }
-        });
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post e) -> {
-            if (e.getEntity() == zombie3) {
-                efDamageEvents++;
-            }
-        });
     }
 
     private static void report(String label, LivingEntity entity, ServerLevel level) {

@@ -13,10 +13,10 @@ import org.jetbrains.annotations.Nullable;
  * @param point     world-space contact point
  * @param direction normalised world-space direction of the blow (attacker to target / swing direction)
  * @param type      physical character of the blow
- * @param force     impact strength; 1.0 is an ordinary hit, Epic Fight impact and knockback raise it
+ * @param force     impact strength; 1.0 is an ordinary hit, knockback and charged blows raise it
  * @param weapon    item that delivered the blow (may be empty)
  * @param attacker  causing entity, if any
- * @param source    which provider produced the hit ("vanilla", "epicfight", ...), for debugging
+ * @param source    which provider produced the hit ("vanilla", "directional", ...), for debugging
  * @param shape     how the damage is distributed over the body
  */
 public record HitInfo(BodyPart part, Vec3 point, Vec3 direction, AttackType type, float force,

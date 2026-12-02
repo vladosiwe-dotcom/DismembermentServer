@@ -15,7 +15,7 @@ import net.realisticdismemberment.hit.HitInfo;
 
 /**
  * Physical reactions to blows: force-scaled knockback, staggering, interrupted actions, loss of balance and
- * knock-downs. Integrations (Epic Fight) may replace the stagger with their own animations.
+ * knock-downs. Integrations may replace the stagger with their own animations.
  */
 public final class HitReactions {
     private record RecentHit(float force, long gameTime) {}

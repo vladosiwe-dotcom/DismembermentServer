@@ -82,9 +82,6 @@ public final class GuardMpCheck {
                 server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "kill @e[type=!player]");
                 for (ServerPlayer p : List.of(a, b)) {
                     p.setGameMode(GameType.SURVIVAL);
-                    if (net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
-                        EpicFightTestSupport.vanillaMode(p);
-                    }
                     p.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD));
                     p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100000, 1, false, false));
                     p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100000, 1, false, false));

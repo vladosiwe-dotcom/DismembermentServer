@@ -29,10 +29,3 @@ versionRange = "${minecraft_version_range}"
 ordering = "NONE"
 side = "BOTH"
 
-# Optional: when present, hits are resolved from Epic Fight attack animations and colliders.
-[[dependencies.${mod_id}]]
-modId = "epicfight"
-type = "optional"
-versionRange = "${epicfight_version_range}"
-ordering = "AFTER"
-side = "BOTH"

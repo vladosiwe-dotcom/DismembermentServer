@@ -58,9 +58,6 @@ public final class BenchmarkDirectionalLoad {
             for (int i = 0; i < 20; i++) {
                 Player player = FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "bench" + i));
                 player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_SWORD));
-                if (net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
-                    EpicFightTestSupport.setMode(player, false); // Epic Fight's battle mode would own the attacks
-                }
                 ATTACKERS.add(player);
             }
         }

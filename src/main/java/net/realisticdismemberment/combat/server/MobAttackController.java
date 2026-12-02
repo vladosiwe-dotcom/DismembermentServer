@@ -89,14 +89,14 @@ public final class MobAttackController {
     /** True when this mob attacks with directional blows. */
     public static boolean eligible(Mob mob) {
         return DismembermentConfig.active() && DismembermentConfig.MOB_DIRECTIONAL_ATTACKS.get() && DismembermentConfig.DIRECTIONAL_ENABLED.get()
-                && !net.neoforged.fml.ModList.get().isLoaded("epicfight") && mob.getType().is(DIRECTIONAL_MOBS)
+                && mob.getType().is(DIRECTIONAL_MOBS)
                 && WeaponProfileRegistry.of(mob.getMainHandItem()) != null;
     }
 
-    /** True for a mob type that fights with directional blows once armed (the type tag; stays false next to Epic Fight). */
+    /** True for a mob type that fights with directional blows once armed (the type tag). */
     public static boolean eligibleType(Mob mob) {
         return DismembermentConfig.active() && DismembermentConfig.MOB_DIRECTIONAL_ATTACKS.get()
-                && !net.neoforged.fml.ModList.get().isLoaded("epicfight") && mob.getType().is(DIRECTIONAL_MOBS);
+                && mob.getType().is(DIRECTIONAL_MOBS);
     }
 
     /** Tick of the release of the mob's current blow, or -1 (tests). */

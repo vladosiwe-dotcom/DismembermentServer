@@ -28,7 +28,7 @@ import net.realisticdismemberment.core.BodyStates;
  * Dedicated-server scenario for directional combat ({@code realisticdismemberment.mpcheck=directional}): two real
  * clients attack one zombie at the same moment, A from the front at its right forearm with an overhead blow, B from its
  * side at its left leg with a horizontal blow (B's client adds 300 ms of simulated latency); then B sends forged and
- * repeated packets; then B is put in Epic Fight battle mode and tries a directional attack. The server logs every
+ * repeated packets. The server logs every
  * result and refusal, the clients log what they see (MultiplayerClientCheck, swing broadcasts).
  */
 @EventBusSubscriber(modid = RealisticDismemberment.MOD_ID)
@@ -84,9 +84,6 @@ public final class DirectionalMpCheck {
                 server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time set midnight");
                 for (ServerPlayer p : List.of(a, b)) {
                     p.setGameMode(GameType.SURVIVAL);
-                    if (net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
-                        EpicFightTestSupport.vanillaMode(p); // Epic Fight's battle mode would own the attacks
-                    }
                     p.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.NETHERITE_SWORD));
                 }
                 zombie = EntityType.ZOMBIE.create(level);
@@ -114,15 +111,6 @@ public final class DirectionalMpCheck {
             case 220 -> b.sendSystemMessage(Component.literal("RD_FORGE"));
             case 300 -> {
                 log("refused attacks so far: A {} B {}", ServerAttackController.rejectedCount(a), ServerAttackController.rejectedCount(b));
-                if (net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
-                    EpicFightTestSupport.battleMode(b);
-                    log("B switched to Epic Fight battle mode");
-                }
-            }
-            case 340 -> {
-                if (net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
-                    b.sendSystemMessage(Component.literal("RD_FORGE_EF"));
-                }
             }
             case 400 -> {
                 log("final: zombie {} health {}; refused A {} B {}", describe(BodyStates.get(zombie)), zombie.getHealth(),

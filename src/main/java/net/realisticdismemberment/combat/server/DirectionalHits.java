@@ -90,7 +90,7 @@ public final class DirectionalHits implements HitContextProvider {
 
     @Override
     public int priority() {
-        // after Epic Fight's provider (100), which only claims Epic Fight damage sources; directional contacts are
+        // before other providers; directional contacts are
         // vanilla player attacks, so the order never matters for them, and the vanilla provider (0) comes after
         return 90;
     }

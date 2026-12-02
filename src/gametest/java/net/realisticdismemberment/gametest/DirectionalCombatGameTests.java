@@ -55,22 +55,6 @@ public final class DirectionalCombatGameTests {
 
     private DirectionalCombatGameTests() {}
 
-    /**
-     * Directional combat is the mod's own melee path for games without Epic Fight. With Epic Fight installed, Epic Fight
-     * owns all melee attacks: the server must refuse every directional attack. Returns true (test done) in that case.
-     */
-    static boolean epicFightOwns(GameTestHelper helper) {
-        if (!net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
-            return false;
-        }
-        listen();
-        Player player = attacker(helper, 4.5, new ItemStack(Items.IRON_SWORD));
-        helper.assertTrue(!ServerAttackController.start(player, new AttackStartPayload(IDS.getAndAdd(10))), "with Epic Fight, directional attacks are refused");
-        helper.assertTrue(lastRejection(player).contains("epicfight"), "owned by Epic Fight: " + lastRejection(player));
-        helper.succeed();
-        return true;
-    }
-
     private static void listen() {
         if (!listening) {
             listening = true;
@@ -254,66 +238,42 @@ public final class DirectionalCombatGameTests {
 
     @GameTest(template = ARENA, timeoutTicks = 60)
     public static void slashLeftLeg(GameTestHelper helper) {
-        if (epicFightOwns(helper)) {
-            return;
-        }
         expectPart(helper, BodyPart.LEFT_LEG, AttackDirection.RIGHT_TO_LEFT, Set.of(BodyPart.LEFT_LEG, BodyPart.LEFT_THIGH));
     }
 
     @GameTest(template = ARENA, timeoutTicks = 60)
     public static void slashRightLeg(GameTestHelper helper) {
-        if (epicFightOwns(helper)) {
-            return;
-        }
         expectPart(helper, BodyPart.RIGHT_LEG, AttackDirection.LEFT_TO_RIGHT, Set.of(BodyPart.RIGHT_LEG, BodyPart.RIGHT_THIGH));
     }
 
     @GameTest(template = ARENA, timeoutTicks = 60)
     public static void slashLeftArm(GameTestHelper helper) {
-        if (epicFightOwns(helper)) {
-            return;
-        }
         expectPart(helper, BodyPart.LEFT_FOREARM, AttackDirection.OVERHEAD, Set.of(BodyPart.LEFT_ARM, BodyPart.LEFT_FOREARM));
     }
 
     @GameTest(template = ARENA, timeoutTicks = 60)
     public static void slashRightArm(GameTestHelper helper) {
-        if (epicFightOwns(helper)) {
-            return;
-        }
         expectPart(helper, BodyPart.RIGHT_FOREARM, AttackDirection.OVERHEAD, Set.of(BodyPart.RIGHT_ARM, BodyPart.RIGHT_FOREARM));
     }
 
     @GameTest(template = ARENA, timeoutTicks = 60)
     public static void overheadHead(GameTestHelper helper) {
-        if (epicFightOwns(helper)) {
-            return;
-        }
         expectPart(helper, BodyPart.HEAD, AttackDirection.OVERHEAD, Set.of(BodyPart.HEAD));
     }
 
     @GameTest(template = ARENA, timeoutTicks = 60)
     public static void slashNeck(GameTestHelper helper) {
-        if (epicFightOwns(helper)) {
-            return;
-        }
         expectPart(helper, BodyPart.NECK, AttackDirection.LEFT_TO_RIGHT, Set.of(BodyPart.NECK));
     }
 
     @GameTest(template = ARENA, timeoutTicks = 60)
     public static void thrustTorso(GameTestHelper helper) {
-        if (epicFightOwns(helper)) {
-            return;
-        }
         expectPart(helper, BodyPart.TORSO, AttackDirection.STAB, Set.of(BodyPart.TORSO));
     }
 
     /** The aim is an intention: an overhead blow at a leg meets the arms and head on its way down first. */
     @GameTest(template = ARENA, timeoutTicks = 60)
     public static void bladeHitsWhatIsInTheWay(GameTestHelper helper) {
-        if (epicFightOwns(helper)) {
-            return;
-        }
         Zombie zombie = target(helper, 4.5);
         Player player = attacker(helper, 4.5, new ItemStack(Items.IRON_SWORD));
         swing(helper, player, zombie, BodyPart.LEFT_LEG, AttackDirection.OVERHEAD, 6, result -> {
@@ -328,9 +288,6 @@ public final class DirectionalCombatGameTests {
     /** One horizontal swing through both outstretched forearms: both parts hurt, the creature damaged once. */
     @GameTest(template = ARENA, timeoutTicks = 60)
     public static void oneSwingSeveralParts(GameTestHelper helper) {
-        if (epicFightOwns(helper)) {
-            return;
-        }
         Zombie zombie = target(helper, 4.5);
         // without knock-back the creature stays where the blade passes (the first contact's knock-back can push it out)
         zombie.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1.0);
@@ -354,9 +311,6 @@ public final class DirectionalCombatGameTests {
     /** A swing compressed into a single tick still finds the limb (swept collision, no tunnelling). */
     @GameTest(template = ARENA, timeoutTicks = 60, batch = "rd_fast_swing")
     public static void fastSwingDoesNotTunnel(GameTestHelper helper) {
-        if (epicFightOwns(helper)) {
-            return;
-        }
         int previous = net.realisticdismemberment.config.DismembermentConfig.ACTIVE_ATTACK_TIME.get();
         net.realisticdismemberment.config.DismembermentConfig.ACTIVE_ATTACK_TIME.set(50);
         Zombie zombie = target(helper, 4.5);
@@ -372,9 +326,6 @@ public final class DirectionalCombatGameTests {
     /** A swing that passes beside a second zombie does not damage it (no vanilla sweep). */
     @GameTest(template = ARENA, timeoutTicks = 60)
     public static void noSweepDamage(GameTestHelper helper) {
-        if (epicFightOwns(helper)) {
-            return;
-        }
         listen();
         Zombie zombie = target(helper, 4.5);
         Zombie bystander = target(helper, 7.9);
@@ -409,33 +360,21 @@ public final class DirectionalCombatGameTests {
 
     @GameTest(template = ARENA, timeoutTicks = 60)
     public static void horizontalCutIsHorizontal(GameTestHelper helper) {
-        if (epicFightOwns(helper)) {
-            return;
-        }
         expectWound(helper, AttackDirection.LEFT_TO_RIGHT, BodyPart.RIGHT_LEG, Set.of(1, 2, 8)); // 0° ± 22.5°
     }
 
     @GameTest(template = ARENA, timeoutTicks = 60)
     public static void overheadCutIsVertical(GameTestHelper helper) {
-        if (epicFightOwns(helper)) {
-            return;
-        }
         expectWound(helper, AttackDirection.OVERHEAD, BodyPart.HEAD, Set.of(4, 5, 6)); // 90° ± 22.5°
     }
 
     @GameTest(template = ARENA, timeoutTicks = 60)
     public static void diagonalCutIsDiagonal(GameTestHelper helper) {
-        if (epicFightOwns(helper)) {
-            return;
-        }
         expectWound(helper, AttackDirection.DIAGONAL_DOWN_LEFT, BodyPart.TORSO, Set.of(2, 3, 4, 6, 7, 8)); // not horizontal, not vertical
     }
 
     @GameTest(template = ARENA, timeoutTicks = 60)
     public static void thrustLeavesPuncture(GameTestHelper helper) {
-        if (epicFightOwns(helper)) {
-            return;
-        }
         expectWound(helper, AttackDirection.STAB, BodyPart.TORSO, Set.of(net.realisticdismemberment.bodypart.BodyState.WOUND_PUNCTURE));
     }
 
@@ -453,9 +392,6 @@ public final class DirectionalCombatGameTests {
 
     @GameTest(template = ARENA, timeoutTicks = 60)
     public static void legHitStumbles(GameTestHelper helper) {
-        if (epicFightOwns(helper)) {
-            return;
-        }
         expectReaction(helper, BodyPart.RIGHT_LEG, AttackDirection.LEFT_TO_RIGHT, (zombie, start) -> {
             helper.assertTrue(net.realisticdismemberment.combat.CombatStates.has(zombie, net.realisticdismemberment.combat.CombatState.STAGGER)
                     || net.realisticdismemberment.combat.CombatStates.has(zombie, net.realisticdismemberment.combat.CombatState.KNOCKDOWN)
@@ -467,9 +403,6 @@ public final class DirectionalCombatGameTests {
 
     @GameTest(template = ARENA, timeoutTicks = 60)
     public static void headHitDazes(GameTestHelper helper) {
-        if (epicFightOwns(helper)) {
-            return;
-        }
         expectReaction(helper, BodyPart.HEAD, AttackDirection.OVERHEAD, (zombie, start) -> {
             helper.assertTrue(net.realisticdismemberment.combat.CombatStates.has(zombie, net.realisticdismemberment.combat.CombatState.STAGGER) || !zombie.isAlive(),
                     "a blow to the head dazes it: " + net.realisticdismemberment.combat.CombatStates.states(zombie));
@@ -479,9 +412,6 @@ public final class DirectionalCombatGameTests {
 
     @GameTest(template = ARENA, timeoutTicks = 60)
     public static void torsoThrustShoves(GameTestHelper helper) {
-        if (epicFightOwns(helper)) {
-            return;
-        }
         Zombie[] z = new Zombie[1];
         Vec3[] s0 = new Vec3[1];
         expectReaction(helper, BodyPart.TORSO, AttackDirection.STAB, (zombie, start) -> {
@@ -500,9 +430,6 @@ public final class DirectionalCombatGameTests {
     /** A fully charged swing deals more than a quick one; both go through the normal damage pipeline. */
     @GameTest(template = ARENA, timeoutTicks = 100)
     public static void chargeRaisesDamage(GameTestHelper helper) {
-        if (epicFightOwns(helper)) {
-            return;
-        }
         Zombie quick = target(helper, 2.5);
         Zombie heavy = target(helper, 6.5);
         Player a = attacker(helper, 2.5, new ItemStack(Items.IRON_SWORD));
@@ -521,9 +448,6 @@ public final class DirectionalCombatGameTests {
     /** Severing still comes from the one sever formula: sharper weapons cut aimed limbs more often, a mace hardly ever. */
     @GameTest(template = ARENA, timeoutTicks = 1600, batch = "rd_directional_rates")
     public static void severRatesFollowWeapons(GameTestHelper helper) {
-        if (epicFightOwns(helper)) {
-            return;
-        }
         listen();
         Object[][] weapons = {{Items.WOODEN_SWORD, 0}, {Items.NETHERITE_SWORD, 0}, {Items.NETHERITE_AXE, 0}, {Items.MACE, 0}};
         int trials = 12;
@@ -571,9 +495,6 @@ public final class DirectionalCombatGameTests {
 
     @GameTest(template = ARENA, timeoutTicks = 60)
     public static void forgedPacketsRefused(GameTestHelper helper) {
-        if (epicFightOwns(helper)) {
-            return;
-        }
         listen();
         Zombie zombie = target(helper, 4.5);
         Player player = attacker(helper, 4.5, new ItemStack(Items.IRON_SWORD));
@@ -616,9 +537,6 @@ public final class DirectionalCombatGameTests {
     /** A target locked far away cannot be hit: the server only damages what its own blade reaches. */
     @GameTest(template = ARENA, timeoutTicks = 60)
     public static void outOfReachTargetNotHit(GameTestHelper helper) {
-        if (epicFightOwns(helper)) {
-            return;
-        }
         listen();
         Zombie far = helper.spawnWithNoFreeWill(EntityType.ZOMBIE, new Vec3(4.5, 2.0, 8.5));
         Player player = attacker(helper, 4.5, new ItemStack(Items.NETHERITE_SWORD));
@@ -652,16 +570,9 @@ public final class DirectionalCombatGameTests {
         });
         player.addTag("rd_owned");
         helper.assertTrue(!ServerAttackController.start(player, new AttackStartPayload(IDS.getAndAdd(10))), "owned by another system: refused");
-        String expectedOwner = net.neoforged.fml.ModList.get().isLoaded("epicfight") ? "epicfight" : "test_owner";
-        helper.assertTrue(lastRejection(player).contains(expectedOwner), "reason names the owner: " + lastRejection(player));
+        helper.assertTrue(lastRejection(player).contains("test_owner"), "reason names the owner: " + lastRejection(player));
         player.removeTag("rd_owned");
-        if (net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
-            // Epic Fight owns melee in both of its modes
-            helper.assertTrue(!ServerAttackController.start(player, new AttackStartPayload(IDS.getAndAdd(10))), "Epic Fight installed: refused");
-            helper.assertTrue(lastRejection(player).contains("epicfight"), "owned by Epic Fight: " + lastRejection(player));
-        } else {
-            helper.assertTrue(ServerAttackController.start(player, new AttackStartPayload(IDS.getAndAdd(10))), "without Epic Fight: accepted");
-        }
+        helper.assertTrue(ServerAttackController.start(player, new AttackStartPayload(IDS.getAndAdd(10))), "own system again: accepted");
         helper.succeed();
     }
 

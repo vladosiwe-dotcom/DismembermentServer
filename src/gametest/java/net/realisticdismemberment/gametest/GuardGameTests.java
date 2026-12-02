@@ -28,7 +28,7 @@ import net.realisticdismemberment.combat.server.ServerAttackController;
 
 /**
  * 0.6.0: block, parry, guard break, stamina, heavy attacks, combos and ripostes of the mod's own combat (no Epic Fight),
- * and mobs that guard. With Epic Fight installed the whole guard system is off.
+ * and mobs that guard.
  */
 @GameTestHolder(RealisticDismemberment.MOD_ID)
 @PrefixGameTestTemplate(false)
@@ -47,20 +47,10 @@ public final class GuardGameTests {
         }
     }
 
-    /** With Epic Fight, guard and stamina are Epic Fight's business: the mod's own guard is off. */
-    private static boolean epicFight(GameTestHelper helper) {
-        if (!net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
-            listen();
-            MobGuard.forcedBlock = false; // only the mob-guard tests let mobs decide (in their own batches)
-            MobGuard.forcedParry = false;
-            return false;
-        }
-        Zombie zombie = guardian(helper, 4.5, true);
-        helper.assertTrue(!Guard.active(), "guard is off next to Epic Fight");
-        helper.assertTrue(!Guard.setBlocking(zombie, true) || !Guard.isBlocking(zombie) || !Guard.active(), "nothing can raise a guard");
-        helper.assertTrue(Guard.spend(zombie, 1000.0F), "no stamina limits");
-        helper.succeed();
-        return true;
+    private static void setup(GameTestHelper helper) {
+        listen();
+        MobGuard.forcedBlock = false; // only the mob-guard tests let mobs decide (in their own batches)
+        MobGuard.forcedParry = false;
     }
 
     /** A tough sword-carrying zombie, facing the player (or away from it). */
@@ -90,9 +80,7 @@ public final class GuardGameTests {
     /** A raised guard takes most of a blow from the front; the same blow from behind goes through. */
     @GameTest(template = ARENA, timeoutTicks = 80, batch = "rd_guard")
     public static void blockOnlyCoversTheFront(GameTestHelper helper) {
-        if (epicFight(helper)) {
-            return;
-        }
+        setup(helper);
         Zombie open = guardian(helper, 1.5, true);
         Zombie guarded = guardian(helper, 4.5, true);
         Zombie turned = guardian(helper, 7.5, false);
@@ -126,9 +114,7 @@ public final class GuardGameTests {
     /** Raised just as the blow comes: a parry. No damage, the attacker staggers and its swing stops; a riposte is open. */
     @GameTest(template = ARENA, timeoutTicks = 80, batch = "rd_guard")
     public static void parryStopsTheBlow(GameTestHelper helper) {
-        if (epicFight(helper)) {
-            return;
-        }
+        setup(helper);
         Zombie zombie = guardian(helper, 4.5, true);
         Player player = sword(helper, 4.5);
         var driver = new DirectionalCombatGameTests.Driver(helper);
@@ -149,9 +135,7 @@ public final class GuardGameTests {
     /** A guard with too little stamina breaks: part of the blow comes through and the defender staggers. */
     @GameTest(template = ARENA, timeoutTicks = 80, batch = "rd_guard")
     public static void guardBreaksWithoutStamina(GameTestHelper helper) {
-        if (epicFight(helper)) {
-            return;
-        }
+        setup(helper);
         Zombie zombie = guardian(helper, 4.5, true);
         Guard.setBlocking(zombie, true);
         Guard.setStamina(zombie, 0.5F);
@@ -171,9 +155,7 @@ public final class GuardGameTests {
     /** A light attack costs its stamina at the start, a fully charged one is heavy and costs more. */
     @GameTest(template = ARENA, timeoutTicks = 80, batch = "rd_guard")
     public static void heavyAttacksCostMoreStamina(GameTestHelper helper) {
-        if (epicFight(helper)) {
-            return;
-        }
+        setup(helper);
         Zombie a = guardian(helper, 2.5, true);
         Zombie b = guardian(helper, 6.5, true);
         Player light = sword(helper, 2.5);
@@ -201,9 +183,7 @@ public final class GuardGameTests {
     /** Without stamina the attack is refused. */
     @GameTest(template = ARENA, timeoutTicks = 20, batch = "rd_guard")
     public static void noStaminaNoAttack(GameTestHelper helper) {
-        if (epicFight(helper)) {
-            return;
-        }
+        setup(helper);
         Player player = sword(helper, 4.5);
         Guard.setStamina(player, 0.5F);
         helper.assertTrue(!ServerAttackController.start(player, new AttackStartPayload(ids++)), "refused");
@@ -216,9 +196,7 @@ public final class GuardGameTests {
     /** An attack started in the recovery of the last one chains on as a combo (faster wind-up), up to the combo limit. */
     @GameTest(template = ARENA, timeoutTicks = 160, batch = "rd_guard")
     public static void combosChain(GameTestHelper helper) {
-        if (epicFight(helper)) {
-            return;
-        }
+        setup(helper);
         Zombie zombie = guardian(helper, 4.5, true);
         zombie.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE).setBaseValue(1.0); // stays in reach
         Player player = sword(helper, 4.5);
@@ -246,9 +224,7 @@ public final class GuardGameTests {
     /** A player parries a zombie's blow: no damage, the zombie staggers, and the player's next attack is a fast riposte. */
     @GameTest(template = ARENA, timeoutTicks = 40, batch = "rd_guard")
     public static void playerParriesMobAndRipostes(GameTestHelper helper) {
-        if (epicFight(helper)) {
-            return;
-        }
+        setup(helper);
         Zombie zombie = guardian(helper, 4.5, true);
         zombie.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY); // an unarmed zombie: a vanilla instant hit (armed ones swing, see MobCombatGameTests)
         Player player = sword(helper, 4.5);
@@ -276,9 +252,7 @@ public final class GuardGameTests {
     /** Raising the guard during a wind-up drops the attack (a feint): its release is refused. */
     @GameTest(template = ARENA, timeoutTicks = 20, batch = "rd_guard")
     public static void guardFeintsTheWindup(GameTestHelper helper) {
-        if (epicFight(helper)) {
-            return;
-        }
+        setup(helper);
         Player player = sword(helper, 4.5);
         int id = ids++;
         helper.assertTrue(ServerAttackController.start(player, new AttackStartPayload(id)), "wind-up");
@@ -292,10 +266,6 @@ public final class GuardGameTests {
     // ------------------------------------------------------------------ mobs
 
     private static void mobGuards(GameTestHelper helper, boolean parry) {
-        if (net.neoforged.fml.ModList.get().isLoaded("epicfight")) {
-            epicFight(helper);
-            return;
-        }
         listen();
         MobGuard.forcedBlock = true;
         MobGuard.forcedParry = parry;

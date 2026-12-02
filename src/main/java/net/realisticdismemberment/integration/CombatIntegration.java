@@ -8,7 +8,7 @@ import net.realisticdismemberment.hit.HitInfo;
 
 /**
  * Optional hooks for combat mods beyond hit location (which is a {@link net.realisticdismemberment.hit.HitContextProvider}).
- * Lets an integration replace generic hit reactions with its own (e.g. Epic Fight stun animations).
+ * Lets an integration replace generic hit reactions with its own (e.g. another mod's stun animations).
  */
 public interface CombatIntegration {
     List<CombatIntegration> REGISTERED = new CopyOnWriteArrayList<>();

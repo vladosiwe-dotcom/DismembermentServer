@@ -120,8 +120,6 @@ public final class DismembermentConfig {
     public static final ModConfigSpec.IntValue SYNC_INTERVAL_TICKS;
 
     // integrations
-    public static final ModConfigSpec.BooleanValue EPICFIGHT_INTEGRATION;
-    public static final ModConfigSpec.BooleanValue EPICFIGHT_STUN_REACTIONS;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -256,7 +254,7 @@ public final class DismembermentConfig {
         HEAVY_DAMAGE = b.comment("Damage multiplier of heavy attacks.").defineInRange("heavyDamage", 1.25, 1.0, 5.0);
         b.pop();
 
-        b.comment("Blocking, parrying and stamina (directional combat; not used when Epic Fight is installed).",
+        b.comment("Blocking, parrying and stamina (directional combat).",
                 "Hold the use key with a weapon to block the blows coming from where you look; raise the block just before a blow",
                 "lands to parry it.").push("guard");
         GUARD_ENABLED = b.comment("Blocking, parrying and stamina.").define("enabled", true);
@@ -282,8 +280,7 @@ public final class DismembermentConfig {
         b.pop();
 
         b.comment("Armed humanoid mobs (zombies, skeletons with a melee weapon, piglins, vindicators...) fight with the same",
-                "directional blows as players: wound up, visible, swept against bodies, blockable and parryable.",
-                "Not used when Epic Fight is installed (it animates mob attacks itself).").push("mobCombat");
+                "directional blows as players: wound up, visible, swept against bodies, blockable and parryable.").push("mobCombat");
         MOB_DIRECTIONAL_ATTACKS = b.comment("Armed mobs attack with directional blows instead of vanilla instant hits.").define("directionalAttacks", true);
         MOB_WINDUP_MULTIPLIER = b.comment("Mob wind-ups are this much longer than a player's quickest one (time to react).")
                 .defineInRange("windupMultiplier", 1.6, 1.0, 5.0);
@@ -297,12 +294,6 @@ public final class DismembermentConfig {
         EFFECT_RANGE = b.comment("Players further than this (blocks) do not receive hit effects.").defineInRange("effectRange", 64, 8, 512);
         SYNC_INTERVAL_TICKS = b.comment("Minimum ticks between body-state syncs of one entity caused by regeneration (damage syncs immediately).")
                 .defineInRange("regenSyncInterval", 40, 1, 1200);
-        b.pop();
-
-        b.push("integration");
-        EPICFIGHT_INTEGRATION = b.comment("Resolve hits from Epic Fight attack animations (weapon joint position and swing direction).")
-                .define("epicFight", true);
-        EPICFIGHT_STUN_REACTIONS = b.comment("Use Epic Fight stun animations for limb-loss reactions.").define("epicFightStuns", true);
         b.pop();
 
         SPEC = b.build();

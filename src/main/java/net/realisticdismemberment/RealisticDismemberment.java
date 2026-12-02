@@ -57,10 +57,6 @@ public final class RealisticDismemberment {
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
             net.realisticdismemberment.client.ClientSetup.init(modBus);
         }
-        if (ModList.get().isLoaded("epicfight")) {
-            // the integration class is only loaded when Epic Fight is present, so its imports never resolve otherwise
-            net.realisticdismemberment.integration.epicfight.EpicFightIntegration.init(modBus);
-        }
     }
 
     private void commonSetup(FMLCommonSetupEvent event) {

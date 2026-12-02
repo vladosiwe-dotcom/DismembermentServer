@@ -6,7 +6,7 @@ import net.realisticdismemberment.config.DismembermentConfig;
 
 /**
  * Central server-side rule of who takes part in the body-part system. Every path that creates or changes body
- * state (damage pipeline, Epic Fight, projectiles, API, commands, combat states, login sync) asks here first.
+ * state (damage pipeline, projectiles, API, commands, combat states, login sync) asks here first.
  * <p>
  * Players are excluded unless {@code players.allowPlayerDismemberment} is deliberately enabled; the per-player options
  * have no effect without that master switch.
