@@ -9,8 +9,8 @@ Epic Fight не изменяется и не является обязатель
 
 ## Скачать
 
-Готовый файл: [`release/realisticdismemberment-0.6.1.jar`](https://github.com/vladosiwe-dotcom/DismembermentServer/raw/claude/affectionate-faraday-oyb65q/release/realisticdismemberment-0.6.1.jar)
-(сервер и клиенты). Что нового — `CHANGELOG.md`, полный отчёт — `docs/REPORT_0.6.1.md` (анимации) и `docs/REPORT_0.6.0.md` (блок, парирование).
+Готовый файл: [`release/realisticdismemberment-0.7.0.jar`](https://github.com/vladosiwe-dotcom/DismembermentServer/raw/claude/affectionate-faraday-oyb65q/release/realisticdismemberment-0.7.0.jar)
+(сервер и клиенты). Что нового — `CHANGELOG.md`, полный отчёт — `docs/REPORT_0.7.0.md` (мобы с оружием, стойки), `docs/REPORT_0.6.1.md` (анимации), `docs/REPORT_0.6.0.md` (блок, парирование).
 
 ## С Epic Fight (0.5.1)
 
@@ -45,6 +45,23 @@ Epic Fight не изменяется и не является обязатель
 Мобы с оружием ближнего боя в руке (зомби, визер-скелеты, пиглины, поборники и т. п.; кинжал не в счёт) тоже блокируют и парируют атаки игрока
 (шансы `mobBlockChance` / `mobParryChance`), а поднятый блок видно на их модели. С Epic Fight всё это выключено: блок,
 парирование и выносливость там — Epic Fight.
+
+### Стойки и мобы с оружием (0.7.0, тоже только без Epic Fight)
+
+**Стойка** — клавиша **R** (меняется в настройках управления): обычная → атакующая → защитная. Текущая стойка
+подписана справа от шкалы выносливости.
+
+| Стойка | Меч | Топор | Цена |
+|---|---|---|---|
+| Атакующая (меч поднят над головой, топор на плече) | урон ×1,15, замах ×0,82 | урон ×1,2, блок противника тратит ×1,5 выносливости («ломает блок») | блок хуже, окно парирования короче (×0,7 / ×0,6), получаемый урон ×1,1 |
+| Защитная (остриё на противника, топор рукоятью поперёк) | окно парирования ×1,6, блок ×1,15 | блок ×1,25, парирование ×1,15 | урон ×0,85–0,88, замах длиннее, атаки дороже по выносливости, скорость −10 % |
+
+**Мобы с оружием** (зомби, кадавры, утопленники, зомби-жители, зомби-пиглины, пиглины, скелеты, зимогоры, болотники,
+визер-скелеты, поборники) бьют так же, как игрок: видимый замах (дольше, чем у игрока, — успеете среагировать),
+удар по траектории клинка, попадание только там, где клинок прошёл. От удара можно отойти, его можно заблокировать и
+парировать (тогда моб оглушён и его удар прерван). Во время удара моб останавливается. Часть зомби появляется с мечом
+или топором (40 %), часть скелетов — с мечом или топором вместо лука (15 %). У вооружённых мобов бывают стойки. Эндермены,
+криперы и другие не-гуманоиды не затронуты.
 
 Ломать блоки — как обычно (если под прицелом блок, а не существо). Режимы и чувствительность — в клиентском конфиге
 (`combat`), тайминги — в серверном (`directionalCombat`). `combatMode = CLASSIC` возвращает обычные клики.
@@ -228,6 +245,8 @@ xvfb-run -a ./gradlew runMpClientB
   `parryWindowMs`, `blockAngle`, `maxStamina`, `mobMaxStamina`, `staminaRegen`, `staminaRegenDelayMs`,
   `lightAttackStamina`, `heavyAttackStamina`, `blockStaminaPerDamage`, `parryStamina`, `parryStaggerTicks`,
   `guardBreakTicks`, `riposteWindowTicks`, `mobsGuard`, `mobBlockChance`, `mobParryChance`.
+- Новое в 0.7.0: в `guard` — `stances`; раздел `mobCombat` — `directionalAttacks`, `windupMultiplier`, `spawnWithWeapons`,
+  `zombieWeaponChance`, `skeletonMeleeChance`, `mobStanceChance`. Клиент: `weaponTrails`, `cameraMotion`.
 - `config/realisticdismemberment-client.toml`: эффекты, интенсивность крови, пятна и их время жизни, раны на моделях,
   скрытие отрубленных частей, судороги, анимации травм, тяжёлые удары, громкость, лимит частиц на удар.
 - Теги данных: `realisticdismemberment:blacklist` и `realisticdismemberment:humanoids` (типы сущностей),

@@ -142,7 +142,7 @@ public final class WeaponAnimationController {
             float back = easeOutCubic(since / 110.0F);
             float out = smooth((since - 170.0F) / (ClientAttackController.RECOIL_MS - 170.0F));
             // the blade bounces back the way it came, the body is thrown back, then everything settles
-            return new Beat(at.fraction() - 0.5F * back, at.thrust() - 0.3F * back, at.blend() * (1.0F - out), -0.9F * back * (1.0F - out));
+            return new Beat(at.fraction() - 0.75F * back, at.thrust() - 0.4F * back, at.blend() * (1.0F - out), -1.0F * back * (1.0F - out));
         }
         if (a.release < 0 || now < a.release) {
             long held = now - a.windupStart;
@@ -278,12 +278,18 @@ public final class WeaponAnimationController {
             lunge += 0.4F * k;
             twist -= 0.12F * k;
         } else if (impact != null && impact.kind() == GuardEffectPayload.PARRY) {
-            // the blade beats the blow aside: out and forward, the body turns with it
-            float k = pulse(since, 65.0F, 300.0F);
-            blade.add(1.1F * k, 0.15F * k, 0.45F * k).normalize();
-            grip.add(0.12F * k, 0.05F * k, 0.12F * k);
-            twist -= 0.4F * k;
-            lunge += 0.2F * k;
+            // 1. the beat (0-70 ms): the blade knocks the blow aside, out and up, the whole body turning into it
+            float beat = pulse(since, 70.0F, 190.0F);
+            blade.add(1.25F * beat, 0.35F * beat, 0.5F * beat).normalize();
+            grip.add(0.14F * beat, 0.08F * beat, 0.14F * beat);
+            twist -= 0.5F * beat;
+            lean += 0.12F * beat;
+            lunge += 0.3F * beat;
+            // 2. the threat (120-520 ms): the point comes back onto the attacker, hand forward — the riposte is ready
+            float threat = since < 120 ? 0.0F : since < 220 ? easeOutCubic((since - 120.0F) / 100.0F) : 1.0F - smooth((since - 220.0F) / 300.0F);
+            grip.lerp(new Vector3f(0.1F, -0.42F, 0.55F), threat * 0.8F);
+            blade.lerp(new Vector3f(-0.05F, 0.22F, 0.97F).normalize(), threat * 0.8F).normalize();
+            lunge += 0.25F * threat;
         }
         Vector3f off = new Vector3f(blade).mul(0.3F).add(grip);
         if (broken > 0.0F) {
@@ -300,11 +306,11 @@ public final class WeaponAnimationController {
         return new BodyPose(grip, blade, twist, lean, lunge, off, Math.max(raised, broken));
     }
 
-    /** What the entity's body does now: a swing has priority over the guard. */
+    /** What the entity is doing now: a swing has priority over the guard. Null when neither. */
     @Nullable
-    private static BodyPose currentPose(LivingEntity entity, float partialTick, Basis basis) {
+    private static BodyPose actionPose(LivingEntity entity, float partialTick, Basis basis) {
         long now = AnimClock.now();
-        ClientAttackController.Anim anim = entity instanceof Player ? ClientAttackController.anim(entity) : null;
+        ClientAttackController.Anim anim = ClientAttackController.anim(entity);
         if (anim != null) {
             BodyPose swing = swingPose(entity, anim, now, partialTick, basis);
             if (swing != null && swing.blend() > 0.001F) {
@@ -312,6 +318,93 @@ public final class WeaponAnimationController {
             }
         }
         return guardPose(entity, now);
+    }
+
+    /** True while the entity's swing (not its guard) drives the pose. */
+    private static boolean swinging(LivingEntity entity, float partialTick, Basis basis) {
+        ClientAttackController.Anim anim = ClientAttackController.anim(entity);
+        return anim != null && swingPose(entity, anim, AnimClock.now(), partialTick, basis) != null;
+    }
+
+    // ------------------------------------------------------------------ stances
+
+    /**
+     * How the weapon is held between blows in a stance (body frame, relative to the eye):
+     * <ul>
+     * <li>offensive, blade weapons: raised by the head, point up and a little back ("vom Tag" of the German longsword
+     * school) — ready for a blow from above or the side; axes and maces: on the shoulder;</li>
+     * <li>defensive: the point towards the enemy's face, the hilt low in front of the belly ("Pflug"); axes: haft across
+     * the body; polearms: point forward, held low with both hands.</li>
+     * </ul>
+     * The body follows: twisted and weight forward for the offensive stance, square and low for the defensive one.
+     */
+    @Nullable
+    private static BodyPose stanceShape(net.realisticdismemberment.combat.guard.Stance stance, WeaponCombatProfile profile) {
+        WeaponType type = profile.type();
+        boolean heavy = type == WeaponType.AXE || type == WeaponType.MACE;
+        boolean pole = type == WeaponType.HALBERD || type == WeaponType.TRIDENT;
+        return switch (stance) {
+            case NEUTRAL -> null;
+            case OFFENSIVE -> heavy
+                    ? new BodyPose(new Vector3f(0.27F, -0.2F, 0.06F), new Vector3f(0.12F, 0.55F, -0.83F).normalize(), 0.32F, 0.08F, 0.3F, null, 1.0F)
+                    : pole
+                    ? new BodyPose(new Vector3f(0.22F, -0.25F, 0.15F), new Vector3f(-0.1F, 0.3F, 0.95F).normalize(), 0.35F, 0.05F, 0.35F,
+                            new Vector3f(0.05F, -0.45F, -0.1F), 1.0F)
+                    : new BodyPose(new Vector3f(0.24F, -0.16F, 0.12F), new Vector3f(0.1F, 0.93F, -0.35F).normalize(), 0.28F, 0.06F, 0.25F, null, 1.0F);
+            case DEFENSIVE -> heavy
+                    ? new BodyPose(new Vector3f(0.12F, -0.5F, 0.34F), new Vector3f(-0.55F, 0.62F, 0.55F).normalize(), -0.1F, 0.0F, 0.35F,
+                            new Vector3f(-0.12F, -0.32F, 0.4F), 1.0F)
+                    : pole
+                    ? new BodyPose(new Vector3f(0.14F, -0.62F, 0.22F), new Vector3f(-0.05F, 0.22F, 0.97F).normalize(), -0.05F, 0.02F, 0.4F,
+                            new Vector3f(-0.02F, -0.7F, -0.12F), 1.0F)
+                    : new BodyPose(new Vector3f(0.08F, -0.56F, 0.36F), new Vector3f(-0.1F, 0.42F, 0.9F).normalize(), -0.1F, 0.04F, 0.38F, null, 1.0F);
+        };
+    }
+
+    /** The stance pose with a small breathing motion, faded in from the stance just left; null for neutral. */
+    @Nullable
+    private static BodyPose stancePose(LivingEntity entity, long now) {
+        WeaponCombatProfile profile = net.realisticdismemberment.combat.weapons.WeaponProfileRegistry.of(entity.getMainHandItem());
+        if (profile == null) {
+            return null;
+        }
+        BodyPose to = stanceShape(ClientGuard.stance(entity), profile);
+        BodyPose from = stanceShape(ClientGuard.previousStance(entity), profile);
+        float t = ClientGuard.stanceProgress(entity);
+        if (to == null && from == null) {
+            return null;
+        }
+        BodyPose pose;
+        if (to == null) {
+            pose = from.withBlend(1.0F - t);
+        } else if (from == null || t >= 1.0F) {
+            pose = to.withBlend(from == null ? t : 1.0F);
+        } else {
+            pose = mix(from, to, t);
+        }
+        // breathing: the weapon rises and falls a little (entities out of step with each other)
+        float breath = Mth.sin((now + entity.getId() * 337L) / 520.0F) * 0.012F;
+        return new BodyPose(new Vector3f(pose.grip()).add(0.0F, breath, 0.0F), pose.blade(), pose.twist(), pose.lean(), pose.lunge(), pose.offTarget(), pose.blend());
+    }
+
+    /**
+     * Pose {@code a} turned into {@code p} by {@code t}: hand and blade (round the body), body values; the result's blend
+     * (weight over the vanilla pose) grows from {@code a}'s to 1.
+     */
+    private static BodyPose mix(BodyPose a, BodyPose p, float t) {
+        Vector3f off = null;
+        if (a.offTarget() != null || p.offTarget() != null) {
+            Vector3f ao = a.offTarget() != null ? a.offTarget() : hangingOff(a);
+            Vector3f po = p.offTarget() != null ? p.offTarget() : hangingOff(p);
+            off = lerp(ao, po, t);
+        }
+        return new BodyPose(lerp(a.grip(), p.grip(), t), lerpDir(a.blade(), p.blade(), t), Mth.lerp(t, a.twist(), p.twist()),
+                Mth.lerp(t, a.lean(), p.lean()), Mth.lerp(t, a.lunge(), p.lunge()), off, a.blend() + (1.0F - a.blend()) * t);
+    }
+
+    /** Where a free off hand hangs (body frame), on the side opposite the weapon hand of the pose. */
+    private static Vector3f hangingOff(BodyPose pose) {
+        return new Vector3f(pose.grip().x >= 0.0F ? -0.33F : 0.33F, -1.05F, 0.05F);
     }
 
     // ------------------------------------------------------------------ inverse kinematics
@@ -410,8 +503,8 @@ public final class WeaponAnimationController {
     private record Solution(Vector3f mainShoulder, Vector3f mainRot, Vector3f offShoulder, @Nullable Vector3f offRot, float twist, float drop) {}
 
     private static Solution solve(BodyPose pose, boolean right, float eyeHeight, float k, float baseTwist, float armY) {
-        float twist = baseTwist + pose.twist() * pose.blend();
-        float drop = (pose.lunge() > 0.0F ? 1.6F * pose.lunge() : -0.4F * pose.lunge()) * pose.blend();
+        float twist = baseTwist + pose.twist();
+        float drop = pose.lunge() > 0.0F ? 1.6F * pose.lunge() : -0.4F * pose.lunge();
         float side = right ? 1.0F : -1.0F;
         // shoulders turn with the torso (vanilla's attack animation places the arms the same way)
         Vector3f mainShoulder = new Vector3f(-side * Mth.cos(twist) * 5.0F, armY + drop, side * Mth.sin(twist) * 5.0F).div(16.0F);
@@ -466,27 +559,33 @@ public final class WeaponAnimationController {
         return new BodyPose(grip, blade, 0.0F, 0.0F, 0.0F, null, 1.0F);
     }
 
-    /** {@code pose} faded towards {@code rest} by its blend, in pose space (so the arm never passes through odd angles). */
-    private static BodyPose blendFrom(BodyPose rest, BodyPose pose) {
-        float b = pose.blend();
-        Vector3f off = pose.offTarget() == null ? null : lerp(new Vector3f(rest.grip()).add(right(rest) ? -0.62F : 0.62F, 0.0F, 0.0F), pose.offTarget(), b);
-        return new BodyPose(lerp(rest.grip(), pose.grip(), b), lerpDir(rest.blade(), pose.blade(), b), pose.twist(), pose.lean(), pose.lunge(), off, b);
-    }
-
-    private static boolean right(BodyPose rest) {
-        return rest.grip().x > 0.0F;
+    /**
+     * The full pose of an entity now, in pose space over the vanilla rest pose: vanilla → stance (by the stance's
+     * blend) → action (swing or guard, by its blend). Its blend is the weight over the vanilla model; null when 0.
+     */
+    @Nullable
+    private static BodyPose composedPose(LivingEntity entity, float partialTick, Basis basis, boolean right, float k) {
+        long now = AnimClock.now();
+        BodyPose base = restPose(right, entity.getEyeHeight(), k).withBlend(0.0F);
+        BodyPose stance = stancePose(entity, now);
+        if (stance != null) {
+            base = mix(base, stance, stance.blend());
+        }
+        BodyPose action = actionPose(entity, partialTick, basis);
+        BodyPose pose = action == null ? base : mix(base, action, action.blend());
+        return pose.blend() < 0.002F ? null : pose;
     }
 
     /** Visual checks: the third-person pose of an entity now (blend, grip, blade in the body frame, arm angles). */
     public static String debugPose(LivingEntity entity, float partialTick) {
         float bodyYaw = Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot);
-        BodyPose raw = currentPose(entity, partialTick, Basis.yaw(bodyYaw));
-        if (raw == null) {
-            return "none";
-        }
         boolean right = entity.getMainArm() == HumanoidArm.RIGHT;
         float k = modelScale(entity);
-        BodyPose pose = blendFrom(restPose(right, entity.getEyeHeight(), k), raw);
+        BodyPose pose = composedPose(entity, partialTick, Basis.yaw(bodyYaw), right, k);
+        if (pose == null) {
+            return "none";
+        }
+        BodyPose raw = pose;
         Solution s = solve(pose, right, entity.getEyeHeight(), k, 0.0F, 2.0F);
         Vector3f drawn = new Quaternionf().rotationZYX(s.mainRot().z, s.mainRot().y, s.mainRot().x).transform(new Vector3f(BLADE_LOCAL));
         return String.format("blend %.2f blade %s wanted(model) %s drawn(model) %s arm %s", raw.blend(), pose.blade(),
@@ -495,34 +594,38 @@ public final class WeaponAnimationController {
 
     /** Third person: called after {@code setupAnim}, before the model is drawn. */
     public static void applyThirdPerson(LivingEntity entity, EntityModel<?> model, float partialTick) {
-        if (!(entity instanceof Player) && !ClientGuard.isBlocking(entity) && ClientGuard.impact(entity) == null) {
+        if (!(entity instanceof Player) && ClientAttackController.anim(entity) == null && !ClientGuard.isBlocking(entity)
+                && ClientGuard.impact(entity) == null && ClientGuard.stance(entity) == net.realisticdismemberment.combat.guard.Stance.NEUTRAL
+                && ClientGuard.previousStance(entity) == net.realisticdismemberment.combat.guard.Stance.NEUTRAL) {
             return;
         }
-        float bodyYaw = Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot);
-        BodyPose pose = currentPose(entity, partialTick, Basis.yaw(bodyYaw));
-        if (pose == null || pose.blend() < 0.002F) {
+        if (entity.isSleeping() || entity.isPassenger() || entity.isFallFlying() || entity.isSwimming()) {
             return;
         }
         Rig rig = rig(entity, model);
         if (rig == null) {
             return;
         }
-        float b = pose.blend();
+        float bodyYaw = Mth.rotLerp(partialTick, entity.yBodyRotO, entity.yBodyRot);
         float k = modelScale(entity);
-        pose = blendFrom(restPose(rig.right(), entity.getEyeHeight(), k), pose);
+        BodyPose pose = composedPose(entity, partialTick, Basis.yaw(bodyYaw), rig.right(), k);
+        if (pose == null) {
+            return;
+        }
+        float b = pose.blend();
         float baseTwist = rig.fullBody() ? rig.body().yRot : 0.0F;
         Solution s = solve(pose, rig.right(), entity.getEyeHeight(), k, baseTwist, rig.mainArm().y);
         float armWeight = Math.min(1.0F, b * 3.0F);
         if (rig.fullBody()) {
             rig.body().yRot = s.twist();
-            rig.body().xRot += pose.lean() * b;
+            rig.body().xRot += pose.lean();
             rig.body().y += s.drop();
             if (rig.head() != null) {
                 rig.head().y += s.drop();
             }
             if (rig.mainLeg() != null && rig.offLeg() != null) {
                 // step into the blow: the weapon-side leg forward, the other back; weight back during the wind-up
-                float lunge = pose.lunge() * b;
+                float lunge = pose.lunge();
                 rig.mainLeg().xRot += lunge > 0.0F ? -0.62F * lunge : 0.25F * lunge;
                 rig.offLeg().xRot += lunge > 0.0F ? 0.4F * lunge : -0.2F * lunge;
                 rig.mainLeg().y += s.drop() * 0.15F;
@@ -591,15 +694,13 @@ public final class WeaponAnimationController {
      * height are reduced and the hand is kept in front, so a swing crosses the screen in its true direction.
      */
     private static BodyPose firstPersonGuard(BodyPose target) {
-        float b = target.blend();
         Vector3f grip = new Vector3f(target.grip()).add(0.06F, 0.06F, 0.1F);
         Vector3f blade = new Vector3f(target.blade()).add(-0.25F, -0.1F, -0.1F).normalize();
-        Vector3f off = target.offTarget() == null ? null : lerp(new Vector3f(-0.2F, -0.8F, 0.2F), new Vector3f(target.offTarget()).add(0.0F, -0.05F, 0.1F), b);
-        return new BodyPose(lerp(FP_REST.grip(), grip, b), lerpDir(FP_REST.blade(), blade, b), target.twist() * b * 0.3F, 0.0F, 0.0F, off, 1.0F);
+        Vector3f off = target.offTarget() == null ? null : new Vector3f(target.offTarget()).add(0.0F, -0.05F, 0.1F);
+        return new BodyPose(grip, blade, target.twist() * 0.3F, 0.0F, 0.0F, off, 1.0F);
     }
 
     private static BodyPose firstPersonPose(BodyPose target) {
-        float b = target.blend();
         Vector3f blade = target.blade();
         float horizontal = (float) Math.sqrt(blade.x * blade.x + blade.z * blade.z);
         float azimuth = (float) Math.atan2(blade.x, blade.z) * 0.5F;
@@ -608,8 +709,24 @@ public final class WeaponAnimationController {
         Vector3f g = target.grip();
         Vector3f fpGrip = new Vector3f(g.x * 0.5F + 0.08F, Mth.clamp(g.y, -0.62F, 0.1F) * 0.9F, Math.max(g.z, 0.3F) + 0.12F);
         Vector3f off = target.offTarget() == null ? null
-                : lerp(new Vector3f(-0.2F, -0.8F, 0.2F), new Vector3f(target.offTarget().x * 0.6F, target.offTarget().y * 0.9F, Math.max(target.offTarget().z, 0.3F) + 0.12F), b);
-        return new BodyPose(lerp(FP_REST.grip(), fpGrip, b), lerpDir(FP_REST.blade(), fpBlade, b), target.twist() * b * 0.35F, 0.0F, 0.0F, off, 1.0F);
+                : new Vector3f(target.offTarget().x * 0.6F, target.offTarget().y * 0.9F, Math.max(target.offTarget().z, 0.3F) + 0.12F);
+        return new BodyPose(fpGrip, fpBlade, target.twist() * 0.35F, 0.0F, 0.0F, off, 1.0F);
+    }
+
+    /** The first-person pose: rest → stance → action, each turned into the first-person view; null for vanilla. */
+    @Nullable
+    private static BodyPose firstPersonComposed(LivingEntity player, float partial, Basis basis) {
+        BodyPose pose = FP_REST.withBlend(0.0F);
+        BodyPose stance = stancePose(player, AnimClock.now());
+        if (stance != null) {
+            pose = mix(pose, firstPersonGuard(stance), stance.blend());
+        }
+        BodyPose action = actionPose(player, partial, basis);
+        if (action != null) {
+            BodyPose fp = swinging(player, partial, basis) ? firstPersonPose(action) : firstPersonGuard(action);
+            pose = mix(pose, fp, action.blend());
+        }
+        return pose.blend() < 0.002F ? null : pose;
     }
 
     /** First person: the real arm (and off arm when it holds the weapon) with the held item, drawn by the same IK. */
@@ -620,18 +737,14 @@ public final class WeaponAnimationController {
         }
         float partial = event.getPartialTick();
         Basis basis = Basis.view(player.getViewYRot(partial), player.getViewXRot(partial));
-        BodyPose target = currentPose(player, partial, basis);
-        if (target == null || target.blend() < 0.002F) {
+        BodyPose pose = firstPersonComposed(player, partial, basis);
+        if (pose == null) {
             return;
         }
         event.setCanceled(true); // both hands: ours draws the arms itself
         if (event.getHand() != InteractionHand.MAIN_HAND) {
             return;
         }
-        ClientAttackController.Anim swinging = ClientAttackController.anim(player);
-        boolean swing = swinging != null && swingPose(player, swinging, AnimClock.now(), partial, basis) != null;
-        // a swing is compressed into the view; the guard is drawn as it is, a little forward, so the blade crosses the view
-        BodyPose pose = swing ? firstPersonPose(target) : firstPersonGuard(target);
         boolean right = player.getMainArm() == HumanoidArm.RIGHT;
         float k = modelScale(player);
         float eye = player.getEyeHeight();
@@ -693,9 +806,7 @@ public final class WeaponAnimationController {
 
     /** Third person: the trail of a swinging player's blade, drawn at the end of the entity's render (entity origin). */
     public static void renderTrail(LivingEntity entity, float partialTick, PoseStack poseStack, MultiBufferSource buffers) {
-        if (!(entity instanceof Player player)) {
-            return;
-        }
+        LivingEntity player = entity;
         Minecraft mc = Minecraft.getInstance();
         if (player == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson()) {
             return; // drawn with the first-person arm

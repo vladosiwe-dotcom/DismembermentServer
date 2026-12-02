@@ -48,6 +48,8 @@ public final class RealisticDismemberment {
         NeoForge.EVENT_BUS.register(net.realisticdismemberment.combat.server.DirectionalHits.class);
         NeoForge.EVENT_BUS.register(net.realisticdismemberment.combat.guard.Guard.class);
         NeoForge.EVENT_BUS.register(net.realisticdismemberment.combat.guard.MobGuard.class);
+        NeoForge.EVENT_BUS.register(net.realisticdismemberment.combat.server.MobAttackController.class);
+        NeoForge.EVENT_BUS.register(net.realisticdismemberment.combat.server.MobArmory.class);
         net.realisticdismemberment.hit.HitResolver.register(net.realisticdismemberment.combat.server.DirectionalHits.INSTANCE);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.AddReloadListenerEvent event) ->
                 event.addListener(new net.realisticdismemberment.combat.weapons.WeaponProfileRegistry()));

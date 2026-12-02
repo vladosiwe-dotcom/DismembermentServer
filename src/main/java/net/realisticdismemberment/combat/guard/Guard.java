@@ -52,6 +52,7 @@ public final class Guard {
         long lastSpend;
         long brokenUntil;
         long riposteUntil;
+        Stance stance = Stance.NEUTRAL;
         int sentFlags = -1;
         int sentStamina = -1;
         long sentAt;
@@ -112,6 +113,53 @@ public final class Guard {
         state(entity).stamina = Mth.clamp(value, 0.0F, maxStamina(entity));
     }
 
+    // ------------------------------------------------------------------ stances
+
+    public static Stance stance(LivingEntity entity) {
+        State s = STATES.get(entity);
+        return s == null ? Stance.NEUTRAL : s.stance;
+    }
+
+    /** The stance's modifiers with the weapon the entity holds now (none without a weapon or with stances off). */
+    public static Stance.Mods mods(LivingEntity entity) {
+        if (!active() || !DismembermentConfig.STANCES_ENABLED.get()) {
+            return Stance.NEUTRAL.mods(null);
+        }
+        return stance(entity).mods(WeaponProfileRegistry.of(entity.getMainHandItem()));
+    }
+
+    public static void setStance(LivingEntity entity, Stance stance) {
+        if (!active() || !DismembermentConfig.STANCES_ENABLED.get()) {
+            stance = Stance.NEUTRAL;
+        }
+        State s = state(entity);
+        if (s.stance != stance) {
+            s.stance = stance;
+            applySpeed(entity);
+            sync(entity, s, true);
+        }
+    }
+
+    public static void handleStance(StancePayload payload, IPayloadContext context) {
+        setStance(context.player(), Stance.byIndex(payload.stance()));
+    }
+
+    private static final net.minecraft.resources.ResourceLocation STANCE_SPEED = net.realisticdismemberment.RealisticDismemberment.id("stance_speed");
+
+    private static void applySpeed(LivingEntity entity) {
+        var attribute = entity.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+        if (attribute == null) {
+            return;
+        }
+        float speed = mods(entity).speed();
+        if (speed >= 0.999F && speed <= 1.001F) {
+            attribute.removeModifier(STANCE_SPEED);
+        } else {
+            attribute.addOrUpdateTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(STANCE_SPEED, speed - 1.0,
+                    net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        }
+    }
+
     public static boolean isBlocking(LivingEntity entity) {
         State s = STATES.get(entity);
         return s != null && s.blocking;
@@ -158,6 +206,9 @@ public final class Guard {
         }
         if (guardBroken(entity)) {
             return "guard broken";
+        }
+        if (net.realisticdismemberment.combat.server.MobAttackController.swinging(entity)) {
+            return "attacking";
         }
         if (WeaponProfileRegistry.of(entity.getMainHandItem()) == null) {
             return "no weapon to guard with";
@@ -207,6 +258,10 @@ public final class Guard {
         }
         State s = STATES.get(defender);
         if (s == null || !s.blocking) {
+            float vulnerable = mods(defender).incomingDamage();
+            if (vulnerable != 1.0F) {
+                event.setAmount(event.getAmount() * vulnerable); // an offensive stance leaves the body open
+            }
             return;
         }
         HitInfo hit = DirectionalHits.currentHit(defender, source);
@@ -226,7 +281,9 @@ public final class Guard {
         long now = defender.level().getGameTime();
         float amount = event.getAmount();
         boolean heavy = DirectionalHits.currentHeavy(defender, source);
-        int parryTicks = Math.round(DismembermentConfig.PARRY_WINDOW_MS.get() / 50.0F);
+        Stance.Mods defence = mods(defender);
+        Stance.Mods offence = mods(attacker);
+        int parryTicks = Math.round(DismembermentConfig.PARRY_WINDOW_MS.get() * defence.parryWindow() / 50.0F);
         if (now - s.blockStart <= parryTicks) {
             // parry: the blow is turned aside, the attacker is thrown off balance
             event.setCanceled(true);
@@ -235,14 +292,16 @@ public final class Guard {
             CombatStates.combatStagger(attacker, DismembermentConfig.PARRY_STAGGER_TICKS.get());
             if (attacker instanceof Player player) {
                 ServerAttackController.interrupt(player, "parried");
+            } else if (attacker instanceof Mob mob) {
+                net.realisticdismemberment.combat.server.MobAttackController.interrupt(mob, "parried");
             }
             DirectionalHits.reportGuard("parried");
             effect(defender, GuardEffectPayload.PARRY, point);
             notify(defender, GuardEffectPayload.PARRY, attacker, amount, 0.0F);
             return;
         }
-        float blocked = amount * blockEfficiency(WeaponProfileRegistry.of(defender.getMainHandItem()));
-        float cost = blocked * DismembermentConfig.BLOCK_STAMINA_PER_DAMAGE.get().floatValue() * (heavy ? 1.5F : 1.0F);
+        float blocked = amount * Math.min(0.95F, blockEfficiency(WeaponProfileRegistry.of(defender.getMainHandItem())) * defence.block());
+        float cost = blocked * DismembermentConfig.BLOCK_STAMINA_PER_DAMAGE.get().floatValue() * (heavy ? 1.5F : 1.0F) * offence.guardDamage();
         if (s.stamina >= cost) {
             spend(defender, cost);
             event.setAmount(amount - blocked);
@@ -297,7 +356,8 @@ public final class Guard {
     }
 
     private static int flags(LivingEntity entity, State s) {
-        return (s.blocking ? GuardSyncPayload.BLOCKING : 0) | (entity.level().getGameTime() < s.brokenUntil ? GuardSyncPayload.BROKEN : 0);
+        return (s.blocking ? GuardSyncPayload.BLOCKING : 0) | (entity.level().getGameTime() < s.brokenUntil ? GuardSyncPayload.BROKEN : 0)
+                | (s.stance.ordinal() << GuardSyncPayload.STANCE_SHIFT);
     }
 
     /** Guard changes go to everyone who sees the entity at once; stamina to the player itself when it changes. */

@@ -36,6 +36,7 @@ public final class CombatInputHandler {
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> ClientAttackController.onLogout());
         AimSender.register();
         ClientGuard.register();
+        CombatCamera.register();
     }
 
     private static void onClick(InputEvent.InteractionKeyMappingTriggered event) {

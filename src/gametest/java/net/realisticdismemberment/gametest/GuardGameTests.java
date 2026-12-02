@@ -250,6 +250,7 @@ public final class GuardGameTests {
             return;
         }
         Zombie zombie = guardian(helper, 4.5, true);
+        zombie.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY); // an unarmed zombie: a vanilla instant hit (armed ones swing, see MobCombatGameTests)
         Player player = sword(helper, 4.5);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
         player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, zombie.getEyePosition());

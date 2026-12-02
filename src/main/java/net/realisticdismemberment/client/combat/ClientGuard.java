@@ -38,6 +38,15 @@ public final class ClientGuard {
     public record Impact(int kind, long at) {}
     private static final Map<Integer, Impact> IMPACTS = new HashMap<>();
     private static final long RAISE_MS = 120;
+    /** The stance key (default R): cycles neutral, offensive, defensive. */
+    public static final net.minecraft.client.KeyMapping STANCE_KEY = new net.minecraft.client.KeyMapping("key.realisticdismemberment.stance",
+            com.mojang.blaze3d.platform.InputConstants.KEY_R, "key.categories.realisticdismemberment");
+    /** Per entity: the stance it had before the last change and when it changed, for the transition. */
+    private record StanceChange(net.realisticdismemberment.combat.guard.Stance from, long at) {}
+    private static final Map<Integer, StanceChange> STANCE_CHANGES = new HashMap<>();
+    private static final Map<Integer, net.realisticdismemberment.combat.guard.Stance> DEBUG_STANCE = new HashMap<>();
+    private static final long STANCE_MS = 260;
+    private static int pruneTimer;
     private static final long LOWER_MS = 170;
 
     private ClientGuard() {}
@@ -50,6 +59,7 @@ public final class ClientGuard {
             STATES.clear();
             CHANGES.clear();
             IMPACTS.clear();
+            STANCE_CHANGES.clear();
             sentBlocking = false;
             localBlocking = false;
         });
@@ -79,6 +89,20 @@ public final class ClientGuard {
             return;
         }
         // looking at a block only matters for tools that do something to it (an axe strips a log); a sword guards anyway
+        while (STANCE_KEY.consumeClick()) {
+            if (guardItem(mc) && mc.getConnection().hasChannel(net.realisticdismemberment.combat.guard.StancePayload.TYPE)) {
+                PacketDistributor.sendToServer(new net.realisticdismemberment.combat.guard.StancePayload(stance(mc.player).next().ordinal()));
+            }
+        }
+        if (++pruneTimer >= 100) {
+            // forget creatures that are gone and reactions long over
+            pruneTimer = 0;
+            long now = AnimClock.now();
+            IMPACTS.values().removeIf(i -> now - i.at() > 5000);
+            CHANGES.values().removeIf(c -> now - c.at() > 5000);
+            STANCE_CHANGES.values().removeIf(c -> now - c.at() > 5000);
+            STATES.keySet().removeIf(id -> mc.level != null && mc.level.getEntity(id) == null);
+        }
         boolean blockLooked = mc.hitResult != null && mc.hitResult.getType() == HitResult.Type.BLOCK
                 && mc.player.getMainHandItem().getItem() instanceof net.minecraft.world.item.DiggerItem;
         boolean want = guardItem(mc) && mc.screen == null && mc.options.keyUse.isDown() && !blockLooked
@@ -101,6 +125,11 @@ public final class ClientGuard {
 
     public static void onSync(GuardSyncPayload payload) {
         Remote before = STATES.put(payload.entityId(), new Remote(payload.flags(), payload.stamina()));
+        int oldStance = before == null ? 0 : (before.flags() >> GuardSyncPayload.STANCE_SHIFT) & 3;
+        int newStance = (payload.flags() >> GuardSyncPayload.STANCE_SHIFT) & 3;
+        if (oldStance != newStance) {
+            STANCE_CHANGES.put(payload.entityId(), new StanceChange(net.realisticdismemberment.combat.guard.Stance.byIndex(oldStance), AnimClock.now()));
+        }
         boolean up = (payload.flags() & GuardSyncPayload.BLOCKING) != 0;
         boolean wasUp = before != null && (before.flags() & GuardSyncPayload.BLOCKING) != 0;
         Minecraft mc = Minecraft.getInstance();
@@ -154,6 +183,43 @@ public final class ClientGuard {
         }
     }
 
+    /** Visual checks: forces an entity's drawn stance (null clears), changed at a given animation time. */
+    public static void debugStance(int entityId, @org.jetbrains.annotations.Nullable net.realisticdismemberment.combat.guard.Stance stance, long at) {
+        if (stance == null) {
+            DEBUG_STANCE.remove(entityId);
+            STANCE_CHANGES.remove(entityId);
+        } else {
+            DEBUG_STANCE.put(entityId, stance);
+            STANCE_CHANGES.put(entityId, new StanceChange(net.realisticdismemberment.combat.guard.Stance.NEUTRAL, at));
+        }
+    }
+
+    /** The entity's stance as the server last sent it. */
+    public static net.realisticdismemberment.combat.guard.Stance stance(Entity entity) {
+        var forced = DEBUG_STANCE.get(entity.getId());
+        if (forced != null) {
+            return forced;
+        }
+        Remote r = STATES.get(entity.getId());
+        return r == null ? net.realisticdismemberment.combat.guard.Stance.NEUTRAL
+                : net.realisticdismemberment.combat.guard.Stance.byIndex((r.flags() >> GuardSyncPayload.STANCE_SHIFT) & 3);
+    }
+
+    /** The stance just left and how far the change to the current one has gone (0..1, eased). */
+    public static float stanceProgress(Entity entity) {
+        StanceChange c = STANCE_CHANGES.get(entity.getId());
+        if (c == null) {
+            return 1.0F;
+        }
+        float t = Math.min(1.0F, (AnimClock.now() - c.at()) / (float) STANCE_MS);
+        return t * t * (3.0F - 2.0F * t);
+    }
+
+    public static net.realisticdismemberment.combat.guard.Stance previousStance(Entity entity) {
+        StanceChange c = STANCE_CHANGES.get(entity.getId());
+        return c == null ? stance(entity) : c.from();
+    }
+
     public static void debugClear() {
         DEBUG_GUARD.clear();
         IMPACTS.clear();
@@ -178,6 +244,7 @@ public final class ClientGuard {
         if (mc.level == null) {
             return;
         }
+        CombatCamera.onGuardEffect(payload);
         IMPACTS.put(payload.entityId(), new Impact(payload.kind(), AnimClock.now()));
         var level = mc.level;
         double x = payload.x();
@@ -187,10 +254,18 @@ public final class ClientGuard {
         switch (payload.kind()) {
             case GuardEffectPayload.PARRY -> {
                 level.playLocalSound(x, y, z, ModRegistries.SOUND_PARRY.get(), SoundSource.PLAYERS, 1.0F, 0.95F + random.nextFloat() * 0.1F, false);
-                for (int i = 0; i < 14; i++) {
-                    level.addParticle(ParticleTypes.ELECTRIC_SPARK, x, y, z, random.nextGaussian() * 0.25, random.nextGaussian() * 0.25 + 0.1, random.nextGaussian() * 0.25);
+                // a burst of sparks thrown out in a ring, a flash and the clash of the blades
+                for (int i = 0; i < 28; i++) {
+                    double a = random.nextDouble() * Math.PI * 2.0;
+                    double speed = 0.25 + random.nextDouble() * 0.3;
+                    level.addParticle(ParticleTypes.ELECTRIC_SPARK, x, y, z, Math.cos(a) * speed, random.nextGaussian() * 0.15 + 0.12, Math.sin(a) * speed);
+                }
+                for (int i = 0; i < 8; i++) {
+                    level.addParticle(ParticleTypes.CRIT, x, y, z, random.nextGaussian() * 0.4, random.nextGaussian() * 0.3 + 0.2, random.nextGaussian() * 0.4);
                 }
                 level.addParticle(ParticleTypes.FLASH, x, y, z, 0, 0, 0);
+                level.addParticle(ParticleTypes.SWEEP_ATTACK, x, y, z, 0, 0, 0);
+                level.playLocalSound(x, y, z, net.minecraft.sounds.SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.25F, 1.9F + random.nextFloat() * 0.1F, false);
             }
             case GuardEffectPayload.BLOCK -> {
                 level.playLocalSound(x, y, z, ModRegistries.SOUND_BLOCK.get(), SoundSource.PLAYERS, 0.9F, 0.9F + random.nextFloat() * 0.2F, false);
@@ -215,7 +290,8 @@ public final class ClientGuard {
             return;
         }
         Remote r = STATES.get(mc.player.getId());
-        if (r == null || (r.stamina() >= 255 && !localBlocking)) {
+        var stance = stance(mc.player);
+        if (r == null || (r.stamina() >= 255 && !localBlocking && stance == net.realisticdismemberment.combat.guard.Stance.NEUTRAL)) {
             return;
         }
         GuiGraphics g = event.getGuiGraphics();
@@ -225,5 +301,10 @@ public final class ClientGuard {
         boolean broken = (r.flags() & GuardSyncPayload.BROKEN) != 0;
         g.fill(x - 1, y - 1, x + width + 1, y + 4, 0xA0000000);
         g.fill(x, y, x + Math.round(width * r.stamina() / 255.0F), y + 3, broken ? 0xFFD03030 : localBlocking ? 0xFF7FB0FF : 0xFFE0C040);
+        if (stance != net.realisticdismemberment.combat.guard.Stance.NEUTRAL) {
+            var label = net.minecraft.network.chat.Component.translatable("stance.realisticdismemberment." + stance.name().toLowerCase());
+            int color = stance == net.realisticdismemberment.combat.guard.Stance.OFFENSIVE ? 0xFFFF7050 : 0xFF70B0FF;
+            g.drawString(mc.font, label, x + width + 5, y - 3, color);
+        }
     }
 }

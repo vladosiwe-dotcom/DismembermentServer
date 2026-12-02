@@ -71,6 +71,13 @@ public final class DismembermentConfig {
     public static final ModConfigSpec.BooleanValue MOBS_GUARD;
     public static final ModConfigSpec.DoubleValue MOB_BLOCK_CHANCE;
     public static final ModConfigSpec.DoubleValue MOB_PARRY_CHANCE;
+    public static final ModConfigSpec.BooleanValue STANCES_ENABLED;
+    public static final ModConfigSpec.BooleanValue MOB_DIRECTIONAL_ATTACKS;
+    public static final ModConfigSpec.DoubleValue MOB_WINDUP_MULTIPLIER;
+    public static final ModConfigSpec.BooleanValue MOB_SPAWN_WEAPONS;
+    public static final ModConfigSpec.DoubleValue ZOMBIE_WEAPON_CHANCE;
+    public static final ModConfigSpec.DoubleValue SKELETON_MELEE_CHANCE;
+    public static final ModConfigSpec.DoubleValue MOB_STANCE_CHANCE;
     public static final ModConfigSpec.DoubleValue BOW_SEVER_MULTIPLIER;
     public static final ModConfigSpec.DoubleValue CROSSBOW_SEVER_MULTIPLIER;
     public static final ModConfigSpec.BooleanValue PENETRATE_UNSEVERED;
@@ -271,6 +278,19 @@ public final class DismembermentConfig {
         MOBS_GUARD = b.comment("Armed melee mobs block and parry players' directional attacks.").define("mobsGuard", true);
         MOB_BLOCK_CHANCE = b.comment("Chance an armed mob raises its guard against an attack it sees coming.").defineInRange("mobBlockChance", 0.45, 0.0, 1.0);
         MOB_PARRY_CHANCE = b.comment("Chance an armed mob times its guard to parry (included in the block chance).").defineInRange("mobParryChance", 0.2, 0.0, 1.0);
+        STANCES_ENABLED = b.comment("Weapon stances (offensive / defensive), switched with the stance key.").define("stances", true);
+        b.pop();
+
+        b.comment("Armed humanoid mobs (zombies, skeletons with a melee weapon, piglins, vindicators...) fight with the same",
+                "directional blows as players: wound up, visible, swept against bodies, blockable and parryable.",
+                "Not used when Epic Fight is installed (it animates mob attacks itself).").push("mobCombat");
+        MOB_DIRECTIONAL_ATTACKS = b.comment("Armed mobs attack with directional blows instead of vanilla instant hits.").define("directionalAttacks", true);
+        MOB_WINDUP_MULTIPLIER = b.comment("Mob wind-ups are this much longer than a player's quickest one (time to react).")
+                .defineInRange("windupMultiplier", 1.6, 1.0, 5.0);
+        MOB_SPAWN_WEAPONS = b.comment("Some zombies spawn with a melee weapon, some skeletons with a sword or axe instead of a bow.").define("spawnWithWeapons", true);
+        ZOMBIE_WEAPON_CHANCE = b.comment("Chance a zombie (husk, zombie villager) spawns with a melee weapon.").defineInRange("zombieWeaponChance", 0.4, 0.0, 1.0);
+        SKELETON_MELEE_CHANCE = b.comment("Chance a skeleton (stray, bogged) spawns with a sword or axe instead of a bow.").defineInRange("skeletonMeleeChance", 0.15, 0.0, 1.0);
+        MOB_STANCE_CHANCE = b.comment("Chance an armed mob takes an offensive or defensive stance.").defineInRange("mobStanceChance", 0.5, 0.0, 1.0);
         b.pop();
 
         b.push("network");

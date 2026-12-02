@@ -14,5 +14,10 @@
   "subtitles.realisticdismemberment.bone_hit": "Bone struck",
   "subtitles.realisticdismemberment.block": "Blow blocked",
   "subtitles.realisticdismemberment.parry": "Blow parried",
-  "subtitles.realisticdismemberment.guard_break": "Guard broken"
+  "subtitles.realisticdismemberment.guard_break": "Guard broken",
+  "key.realisticdismemberment.stance": "Weapon stance",
+  "key.categories.realisticdismemberment": "Realistic Dismemberment",
+  "stance.realisticdismemberment.offensive": "Offensive stance",
+  "stance.realisticdismemberment.defensive": "Defensive stance",
+  "stance.realisticdismemberment.neutral": "Neutral stance"
 }

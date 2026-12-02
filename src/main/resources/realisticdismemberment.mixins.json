@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "net.realisticdismemberment.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [],
+  "mixins": ["MobMixin"],
   "client": [
     "client.LivingEntityRendererMixin",
     "client.HumanoidArmorLayerMixin",

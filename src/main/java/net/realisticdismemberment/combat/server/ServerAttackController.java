@@ -38,6 +38,7 @@ import net.realisticdismemberment.combat.weapons.WeaponProfileRegistry;
 import net.realisticdismemberment.config.DismembermentConfig;
 import net.realisticdismemberment.combat.CombatStates;
 import net.realisticdismemberment.combat.guard.Guard;
+import net.realisticdismemberment.combat.guard.Stance;
 import net.realisticdismemberment.core.DamageProcessor;
 import net.realisticdismemberment.hit.AttackType;
 import net.realisticdismemberment.hit.HitInfo;
@@ -202,7 +203,8 @@ public final class ServerAttackController {
         if (refusal == null && recovering && !combo) {
             refusal = "combo limit reached (" + (c.combo + 1) + " attacks)";
         }
-        float cost = DismembermentConfig.LIGHT_ATTACK_STAMINA.get().floatValue() * (combo ? 0.75F : 1.0F);
+        Stance.Mods stance = Guard.mods(player);
+        float cost = DismembermentConfig.LIGHT_ATTACK_STAMINA.get().floatValue() * (combo ? 0.75F : 1.0F) * stance.attackStamina();
         if (refusal == null && !Guard.spend(player, cost)) {
             refusal = String.format("out of stamina (%.1f, needs %.1f)", Guard.stamina(player), cost);
         }
@@ -213,7 +215,7 @@ public final class ServerAttackController {
         Guard.setBlocking(player, false); // attacking lowers the guard
         boolean riposte = Guard.consumeRiposte(player);
         c.combo = combo ? c.combo + 1 : 0;
-        c.windupScale = riposte ? 0.5F : combo ? 0.6F : 1.0F;
+        c.windupScale = (riposte ? 0.5F : combo ? 0.6F : 1.0F) * stance.windup();
         c.kind = (riposte ? "riposte " : "") + (combo ? "combo " + (c.combo + 1) : "");
         c.lastAttackId = payload.attackId();
         c.startedId = payload.attackId();
@@ -407,7 +409,7 @@ public final class ServerAttackController {
         if (swing.struck.add(id)) {
             // first contact with this creature: the one real attack of this swing
             float damageScale = (float) (Mth.lerp(swing.charge, DismembermentConfig.QUICK_ATTACK_DAMAGE.get(), DismembermentConfig.CHARGED_ATTACK_DAMAGE.get())
-                    * swing.profile.damageScale() * (swing.heavy ? DismembermentConfig.HEAVY_DAMAGE.get() : 1.0));
+                    * swing.profile.damageScale() * (swing.heavy ? DismembermentConfig.HEAVY_DAMAGE.get() : 1.0) * Guard.mods(player).damage());
             player.attackStrengthTicker = 10000; // the swing's own timing replaces the vanilla cooldown
             target.invulnerableTime = 0; // and the hurt cooldown: a combo's next blow lands in full (one strike per creature per swing)
             float dealt = DirectionalHits.strike(player, target, hit, damageScale, swing.heavy, () -> player.attack(target));

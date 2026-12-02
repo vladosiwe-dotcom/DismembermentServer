@@ -107,6 +107,43 @@ public final class AnimCheck {
                 RealisticDismemberment.LOGGER.info("ANIM-CHECK windup {} ms: {}", dt, net.realisticdismemberment.client.combat.WeaponAnimationController.debugPose(mc.player, 0.0F));
             }));
         }
+        // stances: offensive and defensive, sword and axe, seen from the side and in first person
+        for (net.minecraft.world.item.Item item : new net.minecraft.world.item.Item[] {Items.IRON_SWORD, Items.IRON_AXE}) {
+            for (net.realisticdismemberment.combat.guard.Stance stance : new net.realisticdismemberment.combat.guard.Stance[] {
+                    net.realisticdismemberment.combat.guard.Stance.OFFENSIVE, net.realisticdismemberment.combat.guard.Stance.DEFENSIVE}) {
+                for (boolean fp : new boolean[] {false, true}) {
+                    String name = "stance_" + (fp ? "fp_" : "3q_") + (item == Items.IRON_SWORD ? "sword_" : "axe_") + stance.name().toLowerCase() + ".png";
+                    FRAMES.add(new Frame(name, () -> {
+                        ClientGuard.debugClear();
+                        ClientAttackController.debugAnim(id, null);
+                        mc.player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(item));
+                        ClientGuard.debugStance(id, stance, T0);
+                        AnimClock.override = T0 + 1000;
+                        view(mc, fp);
+                    }));
+                }
+            }
+        }
+        FRAMES.add(new Frame("stance_zz_reset.png", () -> {
+            ClientGuard.debugStance(id, null, 0);
+            mc.player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+        }));
+        // a zombie's overhead blow, seen by the player
+        for (long dt : new long[] {150, 480, 560, 620, 760}) {
+            FRAMES.add(new Frame("mob_swing_" + (1000 + dt) + ".png", () -> {
+                ClientGuard.debugClear();
+                ClientAttackController.debugAnim(id, null);
+                Zombie z = mc.level.getEntitiesOfClass(Zombie.class, mc.player.getBoundingBox().inflate(6), Zombie::isAlive).stream().findFirst().orElse(null);
+                if (z != null) {
+                    ClientAttackController.Anim za = anim(mc, AttackDirection.OVERHEAD, sword);
+                    za.yaw = 180.0F;
+                    za.pitch = 15.0F;
+                    ClientAttackController.debugAnim(z.getId(), za);
+                }
+                AnimClock.override = T0 + dt;
+                view(mc, true);
+            }));
+        }
         // first person at rest: vanilla's own hand, and our pose just starting (the switch between them)
         ClientAttackController.Anim start = anim(mc, AttackDirection.RIGHT_TO_LEFT, sword);
         FRAMES.add(new Frame("anim_fp_rest_0vanilla.png", () -> {
@@ -138,7 +175,8 @@ public final class AnimCheck {
         Object[][] guard = {
                 {"raise40", -1, 40L}, {"raise120", -1, 120L}, {"held", -1, 600L},
                 {"block30", GuardEffectPayload.BLOCK, 30L}, {"block70", GuardEffectPayload.BLOCK, 70L}, {"block250", GuardEffectPayload.BLOCK, 250L},
-                {"parry40", GuardEffectPayload.PARRY, 40L}, {"parry90", GuardEffectPayload.PARRY, 90L}, {"parry250", GuardEffectPayload.PARRY, 250L},
+                {"parry040", GuardEffectPayload.PARRY, 40L}, {"parry090", GuardEffectPayload.PARRY, 90L}, {"parry180", GuardEffectPayload.PARRY, 180L},
+                {"parry300", GuardEffectPayload.PARRY, 300L}, {"parry550", GuardEffectPayload.PARRY, 550L},
                 {"break60", GuardEffectPayload.BREAK, 60L}, {"break600", GuardEffectPayload.BREAK, 600L}};
         for (boolean fp : new boolean[] {false, true}) {
             for (Object[] g : guard) {

@@ -390,7 +390,7 @@ public final class ClientAttackController {
 
     public static void onSwing(SwingPayload payload) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || !(mc.level.getEntity(payload.entityId()) instanceof Player player)) {
+        if (mc.level == null || !(mc.level.getEntity(payload.entityId()) instanceof LivingEntity player)) {
             return;
         }
         if (mc.player != null && player == mc.player && local != null && local.attackId == payload.attackId() && ClientConfig.LOCAL_ANIMATION_PREDICTION.get()) {
@@ -399,7 +399,7 @@ public final class ClientAttackController {
         long now = AnimClock.now();
         if (Boolean.getBoolean("realisticdismemberment.logSwings")) {
             RealisticDismemberment.LOGGER.info("MP-CLIENT {} sees swing of {}: attack {} phase {} direction {}", mc.getUser().getName(),
-                    player.getGameProfile().getName(), payload.attackId(), payload.phase(), AttackDirection.byIndex(payload.direction()));
+                    player.getName().getString(), payload.attackId(), payload.phase(), AttackDirection.byIndex(payload.direction()));
         }
         switch (payload.phase()) {
             case SwingPayload.WINDUP -> {
@@ -410,7 +410,9 @@ public final class ClientAttackController {
                 Anim anim = new Anim();
                 anim.attackId = payload.attackId();
                 anim.profile = profile;
-                anim.direction = AttackDirection.OVERHEAD;
+                // a player's direction is only known at the release (it is chosen during the wind-up); a mob's is chosen at once
+                anim.direction = player instanceof Player || AttackDirection.byIndex(payload.direction()) == null
+                        ? AttackDirection.OVERHEAD : AttackDirection.byIndex(payload.direction());
                 anim.windupStart = now;
                 anim.yaw = payload.yaw();
                 anim.pitch = payload.pitch();

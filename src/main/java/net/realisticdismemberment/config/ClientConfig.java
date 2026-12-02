@@ -32,6 +32,7 @@ public final class ClientConfig {
     public static final ModConfigSpec.EnumValue<net.realisticdismemberment.combat.direction.AttackDirection> DEFAULT_ATTACK_DIRECTION;
     public static final ModConfigSpec.BooleanValue LOCAL_ANIMATION_PREDICTION;
     public static final ModConfigSpec.BooleanValue WEAPON_TRAILS;
+    public static final ModConfigSpec.BooleanValue CAMERA_MOTION;
 
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -68,6 +69,8 @@ public final class ClientConfig {
                 .defineEnum("defaultAttackDirection", net.realisticdismemberment.combat.direction.AttackDirection.LEFT_TO_RIGHT);
         LOCAL_ANIMATION_PREDICTION = b.comment("Animate the own swing immediately instead of waiting for the server.").define("localAnimationPrediction", true);
         WEAPON_TRAILS = b.comment("Draw a fading trail behind a swinging blade.").define("weaponTrails", true);
+        CAMERA_MOTION = b.comment("First person: the view sways with your swings and shakes on blocks and parries; a parry flashes and briefly freezes the fight.")
+                .define("cameraMotion", true);
         b.pop();
         SPEC = b.build();
     }

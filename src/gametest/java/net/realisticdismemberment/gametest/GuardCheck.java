@@ -76,7 +76,11 @@ public final class GuardCheck {
             float health = player.getHealth();
             float stamina = Guard.stamina(player);
             player.invulnerableTime = 0;
+            // an instant blow (an armed zombie would wind up a directional swing: that is MobFightCheck's job)
+            var sword = zombie.getMainHandItem();
+            zombie.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, net.minecraft.world.item.ItemStack.EMPTY);
             zombie.doHurtTarget(player);
+            zombie.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, sword);
             String outcome = OUTCOMES.size() > before ? switch (OUTCOMES.get(OUTCOMES.size() - 1)) {
                 case GuardEffectPayload.BLOCK -> "BLOCK";
                 case GuardEffectPayload.PARRY -> "PARRY";
@@ -212,7 +216,19 @@ public final class GuardCheck {
             useKey(mc, false);
             mc.options.setCameraType(CameraType.FIRST_PERSON);
         }
-        if (t == 340) {
+        // 7. the stance key: neutral -> offensive -> defensive, decided by the server, shown on the HUD
+        if (t == 325 || t == 345) {
+            KeyMapping.click(net.realisticdismemberment.client.combat.ClientGuard.STANCE_KEY.getKey());
+        }
+        if (t == 335 || t == 355) {
+            var clientStance = ClientGuard.stance(mc.player);
+            MinecraftServer srv = mc.getSingleplayerServer();
+            srv.execute(() -> log("stance key pressed: server " + Guard.stance(srv.getPlayerList().getPlayers().get(0)) + ", client " + clientStance));
+        }
+        if (t == 356) {
+            shot(mc, "stance_hud.png");
+        }
+        if (t == 370) {
             REPORT.forEach(line -> RealisticDismemberment.LOGGER.info("GUARD-CHECK {}", line));
             RealisticDismemberment.LOGGER.info("GUARD-CHECK done");
             mc.stop();

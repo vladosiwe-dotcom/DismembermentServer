@@ -14,5 +14,10 @@
   "subtitles.realisticdismemberment.bone_hit": "Удар по кости",
   "subtitles.realisticdismemberment.block": "Удар заблокирован",
   "subtitles.realisticdismemberment.parry": "Удар парирован",
-  "subtitles.realisticdismemberment.guard_break": "Блок пробит"
+  "subtitles.realisticdismemberment.guard_break": "Блок пробит",
+  "key.realisticdismemberment.stance": "Стойка оружия",
+  "key.categories.realisticdismemberment": "Realistic Dismemberment",
+  "stance.realisticdismemberment.offensive": "Атакующая стойка",
+  "stance.realisticdismemberment.defensive": "Защитная стойка",
+  "stance.realisticdismemberment.neutral": "Обычная стойка"
 }

@@ -25,7 +25,7 @@ import org.jetbrains.annotations.Nullable;
 public final class DirectionalHits implements HitContextProvider {
     public static final DirectionalHits INSTANCE = new DirectionalHits();
 
-    private record Current(Player attacker, LivingEntity target, HitInfo hit, float damageScale, boolean heavy) {}
+    private record Current(LivingEntity attacker, LivingEntity target, @Nullable HitInfo hit, float damageScale, boolean heavy) {}
 
     @Nullable
     private static Current current;
@@ -37,11 +37,11 @@ public final class DirectionalHits implements HitContextProvider {
     private DirectionalHits() {}
 
     /** Runs {@code attack} with the contact registered; returns the damage the target actually took. */
-    public static float strike(Player attacker, LivingEntity target, @Nullable HitInfo hit, float damageScale, Runnable attack) {
+    public static float strike(LivingEntity attacker, LivingEntity target, @Nullable HitInfo hit, float damageScale, Runnable attack) {
         return strike(attacker, target, hit, damageScale, false, attack);
     }
 
-    public static float strike(Player attacker, LivingEntity target, @Nullable HitInfo hit, float damageScale, boolean heavy, Runnable attack) {
+    public static float strike(LivingEntity attacker, LivingEntity target, @Nullable HitInfo hit, float damageScale, boolean heavy, Runnable attack) {
         Current previous = current;
         current = new Current(attacker, target, hit, damageScale, heavy);
         dealt = 0.0F;
@@ -74,8 +74,8 @@ public final class DirectionalHits implements HitContextProvider {
         return guardOutcome;
     }
 
-    public static boolean striking(Player player) {
-        return current != null && current.attacker() == player;
+    public static boolean striking(LivingEntity attacker) {
+        return current != null && current.attacker() == attacker;
     }
 
     private static boolean matches(LivingEntity target, DamageSource source) {
