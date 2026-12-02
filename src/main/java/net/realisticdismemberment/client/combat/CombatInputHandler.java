@@ -35,6 +35,7 @@ public final class CombatInputHandler {
         NeoForge.EVENT_BUS.addListener(CombatInputHandler::onHud);
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> ClientAttackController.onLogout());
         AimSender.register();
+        ClientGuard.register();
     }
 
     private static void onClick(InputEvent.InteractionKeyMappingTriggered event) {
@@ -42,7 +43,7 @@ public final class CombatInputHandler {
         if (!event.isAttack() || mc.player == null || !ClientAttackController.directionalWanted(mc.player)) {
             return;
         }
-        if (ClientAttackController.busy()) {
+        if (ClientAttackController.busy() && ClientAttackController.localPhase() != ClientAttackController.Phase.RECOVERY) {
             // no vanilla attacks or mining in the middle of an own attack
             event.setCanceled(true);
             event.setSwingHand(false);

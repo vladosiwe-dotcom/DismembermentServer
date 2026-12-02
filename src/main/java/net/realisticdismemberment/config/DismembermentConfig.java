@@ -51,6 +51,26 @@ public final class DismembermentConfig {
     public static final ModConfigSpec.DoubleValue EXTRA_PART_DAMAGE_SHARE;
     public static final ModConfigSpec.DoubleValue MAX_TARGET_LOCK_ANGLE;
     public static final ModConfigSpec.IntValue LATENCY_TOLERANCE_MS;
+    public static final ModConfigSpec.BooleanValue GUARD_ENABLED;
+    public static final ModConfigSpec.IntValue PARRY_WINDOW_MS;
+    public static final ModConfigSpec.DoubleValue BLOCK_ANGLE;
+    public static final ModConfigSpec.DoubleValue MAX_STAMINA;
+    public static final ModConfigSpec.DoubleValue MOB_MAX_STAMINA;
+    public static final ModConfigSpec.DoubleValue STAMINA_REGEN;
+    public static final ModConfigSpec.IntValue STAMINA_REGEN_DELAY_MS;
+    public static final ModConfigSpec.DoubleValue LIGHT_ATTACK_STAMINA;
+    public static final ModConfigSpec.DoubleValue HEAVY_ATTACK_STAMINA;
+    public static final ModConfigSpec.DoubleValue BLOCK_STAMINA_PER_DAMAGE;
+    public static final ModConfigSpec.DoubleValue PARRY_STAMINA;
+    public static final ModConfigSpec.IntValue PARRY_STAGGER_TICKS;
+    public static final ModConfigSpec.IntValue GUARD_BREAK_TICKS;
+    public static final ModConfigSpec.IntValue RIPOSTE_WINDOW_TICKS;
+    public static final ModConfigSpec.IntValue COMBO_MAX;
+    public static final ModConfigSpec.DoubleValue HEAVY_CHARGE;
+    public static final ModConfigSpec.DoubleValue HEAVY_DAMAGE;
+    public static final ModConfigSpec.BooleanValue MOBS_GUARD;
+    public static final ModConfigSpec.DoubleValue MOB_BLOCK_CHANCE;
+    public static final ModConfigSpec.DoubleValue MOB_PARRY_CHANCE;
     public static final ModConfigSpec.DoubleValue BOW_SEVER_MULTIPLIER;
     public static final ModConfigSpec.DoubleValue CROSSBOW_SEVER_MULTIPLIER;
     public static final ModConfigSpec.BooleanValue PENETRATE_UNSEVERED;
@@ -222,6 +242,35 @@ public final class DismembermentConfig {
                 .defineInRange("maxTargetLockAngle", 30.0, 0.0, 90.0);
         LATENCY_TOLERANCE_MS = b.comment("Allowance (ms) for network delay when the server checks wind-up times and attack rates.")
                 .defineInRange("latencyToleranceMs", 150, 0, 2000);
+        COMBO_MAX = b.comment("Attacks that can be chained: a new attack started early in the recovery of the previous one skips the rest of",
+                "the recovery and winds up faster.").defineInRange("comboMax", 3, 1, 10);
+        HEAVY_CHARGE = b.comment("Wind-up charge (0..1) from which a swing is a heavy attack (more damage, more stamina, hard to block).")
+                .defineInRange("heavyCharge", 0.85, 0.0, 1.0);
+        HEAVY_DAMAGE = b.comment("Damage multiplier of heavy attacks.").defineInRange("heavyDamage", 1.25, 1.0, 5.0);
+        b.pop();
+
+        b.comment("Blocking, parrying and stamina (directional combat; not used when Epic Fight is installed).",
+                "Hold the use key with a weapon to block the blows coming from where you look; raise the block just before a blow",
+                "lands to parry it.").push("guard");
+        GUARD_ENABLED = b.comment("Blocking, parrying and stamina.").define("enabled", true);
+        PARRY_WINDOW_MS = b.comment("A blow that lands within this time after the block was raised is parried.").defineInRange("parryWindowMs", 250, 0, 2000);
+        BLOCK_ANGLE = b.comment("Half angle (degrees) of the cone around the defender's view that a block covers.").defineInRange("blockAngle", 70.0, 10.0, 180.0);
+        MAX_STAMINA = b.comment("Stamina of players.").defineInRange("maxStamina", 20.0, 1.0, 1000.0);
+        MOB_MAX_STAMINA = b.comment("Stamina of guarding mobs.").defineInRange("mobMaxStamina", 14.0, 1.0, 1000.0);
+        STAMINA_REGEN = b.comment("Stamina recovered per second (a quarter of it while blocking).").defineInRange("staminaRegen", 5.0, 0.0, 100.0);
+        STAMINA_REGEN_DELAY_MS = b.comment("No recovery for this long after stamina was spent.").defineInRange("staminaRegenDelayMs", 900, 0, 10000);
+        LIGHT_ATTACK_STAMINA = b.comment("Stamina of a light attack (combo attacks cost three quarters).").defineInRange("lightAttackStamina", 2.0, 0.0, 100.0);
+        HEAVY_ATTACK_STAMINA = b.comment("Stamina of a heavy attack.").defineInRange("heavyAttackStamina", 5.0, 0.0, 100.0);
+        BLOCK_STAMINA_PER_DAMAGE = b.comment("Stamina a block costs per point of damage of the blocked blow (heavy attacks x1.5).")
+                .defineInRange("blockStaminaPerDamage", 0.9, 0.0, 100.0);
+        PARRY_STAMINA = b.comment("Stamina a successful parry costs.").defineInRange("parryStamina", 1.0, 0.0, 100.0);
+        PARRY_STAGGER_TICKS = b.comment("How long a parried attacker is staggered.").defineInRange("parryStaggerTicks", 22, 0, 200);
+        GUARD_BREAK_TICKS = b.comment("How long a defender whose stamina ran out under a blow is staggered (cannot block again).")
+                .defineInRange("guardBreakTicks", 30, 0, 200);
+        RIPOSTE_WINDOW_TICKS = b.comment("After a parry, an attack started within this time winds up twice as fast.").defineInRange("riposteWindowTicks", 20, 0, 200);
+        MOBS_GUARD = b.comment("Armed melee mobs block and parry players' directional attacks.").define("mobsGuard", true);
+        MOB_BLOCK_CHANCE = b.comment("Chance an armed mob raises its guard against an attack it sees coming.").defineInRange("mobBlockChance", 0.45, 0.0, 1.0);
+        MOB_PARRY_CHANCE = b.comment("Chance an armed mob times its guard to parry (included in the block chance).").defineInRange("mobParryChance", 0.2, 0.0, 1.0);
         b.pop();
 
         b.push("network");

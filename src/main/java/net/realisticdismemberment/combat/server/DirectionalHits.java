@@ -25,25 +25,53 @@ import org.jetbrains.annotations.Nullable;
 public final class DirectionalHits implements HitContextProvider {
     public static final DirectionalHits INSTANCE = new DirectionalHits();
 
-    private record Current(Player attacker, LivingEntity target, HitInfo hit, float damageScale) {}
+    private record Current(Player attacker, LivingEntity target, HitInfo hit, float damageScale, boolean heavy) {}
 
     @Nullable
     private static Current current;
     private static float dealt;
+    /** What a guard did to the current strike ("blocked", "parried", "broke"), set by the guard system, or null. */
+    @Nullable
+    private static String guardOutcome;
 
     private DirectionalHits() {}
 
     /** Runs {@code attack} with the contact registered; returns the damage the target actually took. */
     public static float strike(Player attacker, LivingEntity target, @Nullable HitInfo hit, float damageScale, Runnable attack) {
+        return strike(attacker, target, hit, damageScale, false, attack);
+    }
+
+    public static float strike(Player attacker, LivingEntity target, @Nullable HitInfo hit, float damageScale, boolean heavy, Runnable attack) {
         Current previous = current;
-        current = new Current(attacker, target, hit, damageScale);
+        current = new Current(attacker, target, hit, damageScale, heavy);
         dealt = 0.0F;
+        guardOutcome = null;
         try {
             attack.run();
             return dealt;
         } finally {
             current = previous;
         }
+    }
+
+    /** The blade contact of the strike being dealt to {@code target} by {@code source}, if this is a directional strike. */
+    @Nullable
+    public static HitInfo currentHit(LivingEntity target, DamageSource source) {
+        return matches(target, source) ? current.hit() : null;
+    }
+
+    public static boolean currentHeavy(LivingEntity target, DamageSource source) {
+        return matches(target, source) && current.heavy();
+    }
+
+    public static void reportGuard(String outcome) {
+        guardOutcome = outcome;
+    }
+
+    /** What the defender's guard did to the last strike ({@code null} if it was not guarded). */
+    @Nullable
+    public static String lastGuardOutcome() {
+        return guardOutcome;
     }
 
     public static boolean striking(Player player) {

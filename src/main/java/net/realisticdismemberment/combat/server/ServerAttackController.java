@@ -36,6 +36,8 @@ import net.realisticdismemberment.combat.network.SwingPayload;
 import net.realisticdismemberment.combat.weapons.WeaponCombatProfile;
 import net.realisticdismemberment.combat.weapons.WeaponProfileRegistry;
 import net.realisticdismemberment.config.DismembermentConfig;
+import net.realisticdismemberment.combat.CombatStates;
+import net.realisticdismemberment.combat.guard.Guard;
 import net.realisticdismemberment.core.DamageProcessor;
 import net.realisticdismemberment.hit.AttackType;
 import net.realisticdismemberment.hit.HitInfo;
@@ -63,6 +65,13 @@ public final class ServerAttackController {
         long readyTick;
         int rejected;
         String lastRefusal = "";
+        /** Position in the current combo (0 = first attack). */
+        int combo;
+        /** From this tick (end of the active phase) the next attack may chain as a combo. */
+        long comboOpenTick = Long.MIN_VALUE;
+        /** Wind-up time multiplier of the attack being wound up (combo, riposte). */
+        float windupScale = 1.0F;
+        String kind = "";
     }
 
     /** A released swing being simulated. */
@@ -77,6 +86,7 @@ public final class ServerAttackController {
         final long activeStart;
         final int activeTicks;
         final ItemStack weapon;
+        boolean heavy;
         final Set<Integer> struck = new HashSet<>();
         /** Creatures in which the blade got stuck (torso, head, uncut neck): nothing behind is reached in them. */
         final Set<Integer> stopped = new HashSet<>();
@@ -117,6 +127,11 @@ public final class ServerAttackController {
 
     public static void addListener(java.util.function.BiConsumer<Player, AttackResultPayload> listener) {
         LISTENERS.add(listener);
+    }
+
+    @Nullable
+    private static PlayerCombat c(Player player) {
+        return PLAYERS.get(player);
     }
 
     private static PlayerCombat combat(Player player) {
@@ -175,19 +190,60 @@ public final class ServerAttackController {
         if (refusal == null && payload.attackId() <= c.lastAttackId) {
             refusal = "attack id " + payload.attackId() + " is not newer than " + c.lastAttackId + " (repeated packet)";
         }
-        if (refusal == null && now + toleranceTicks < c.readyTick) {
+        if (refusal == null && CombatStates.preventsAttack(player)) {
+            refusal = "staggered";
+        }
+        // a new attack early in the recovery of the previous one chains into a combo; later it starts a new series
+        boolean recovering = now + toleranceTicks < c.readyTick;
+        boolean combo = recovering && c.swing == null && now + toleranceTicks >= c.comboOpenTick && c.combo + 1 < DismembermentConfig.COMBO_MAX.get();
+        if (refusal == null && recovering && !combo && (c.swing != null || now + toleranceTicks < c.comboOpenTick)) {
             refusal = "previous attack not recovered (" + (c.readyTick - now) + " ticks left)";
+        }
+        if (refusal == null && recovering && !combo) {
+            refusal = "combo limit reached (" + c.combo + ")";
+        }
+        float cost = DismembermentConfig.LIGHT_ATTACK_STAMINA.get().floatValue() * (combo ? 0.75F : 1.0F);
+        if (refusal == null && !Guard.spend(player, cost)) {
+            refusal = String.format("out of stamina (%.1f, needs %.1f)", Guard.stamina(player), cost);
         }
         if (refusal != null) {
             reject(player, payload.attackId(), refusal);
             return false;
         }
+        Guard.setBlocking(player, false); // attacking lowers the guard
+        boolean riposte = Guard.consumeRiposte(player);
+        c.combo = combo ? c.combo + 1 : 0;
+        c.windupScale = riposte ? 0.5F : combo ? 0.6F : 1.0F;
+        c.kind = (riposte ? "riposte " : "") + (combo ? "combo " + (c.combo + 1) : "");
         c.lastAttackId = payload.attackId();
         c.startedId = payload.attackId();
         c.startTick = now;
         c.startItem = player.getMainHandItem().copy();
         broadcast(player, new SwingPayload(player.getId(), payload.attackId(), SwingPayload.WINDUP, 0, player.getYRot(), player.getXRot(), 0, 0));
+        net.realisticdismemberment.combat.guard.MobGuard.onWindup(player);
         return true;
+    }
+
+    /**
+     * Stops whatever the player's attack is doing: a wind-up is dropped (feint into a guard), a running swing is
+     * stopped (parried, staggered). Its recovery still applies.
+     */
+    public static void interrupt(Player player, String reason) {
+        PlayerCombat c = PLAYERS.get(player);
+        if (c == null) {
+            return;
+        }
+        if (c.startedId != Integer.MIN_VALUE) {
+            broadcast(player, new SwingPayload(player.getId(), c.startedId, SwingPayload.CANCEL, 0, 0, 0, 0, 0));
+            c.startedId = Integer.MIN_VALUE;
+        }
+        if (c.swing != null) {
+            Swing swing = c.swing;
+            c.swing = null;
+            c.comboOpenTick = Long.MAX_VALUE; // no combo out of an interrupted swing
+            broadcast(player, new SwingPayload(player.getId(), swing.attackId, SwingPayload.CANCEL, 0, 0, 0, 0, 0));
+            finish(player, swing, reason);
+        }
     }
 
     public static boolean release(Player player, AttackReleasePayload payload) {
@@ -220,7 +276,12 @@ public final class ServerAttackController {
         // charge from the wind-up the server itself measured; the client's figure can only lower it
         int serverMs = (int) ((now - c.startTick) * 50);
         int heldMs = Math.min(Math.max(0, payload.windupMs()), serverMs + DismembermentConfig.LATENCY_TOLERANCE_MS.get());
-        float charge = Mth.clamp((heldMs - windupMinMs(profile)) / (float) (windupMaxMs(profile) - windupMinMs(profile)), 0.0F, 1.0F);
+        float minMs = windupMinMs(profile) * c.windupScale;
+        float maxMs = windupMaxMs(profile) * c.windupScale;
+        float charge = Mth.clamp((heldMs - minMs) / Math.max(1.0F, maxMs - minMs), 0.0F, 1.0F);
+        // a fully charged swing is a heavy attack if there is stamina for it
+        boolean heavy = charge >= DismembermentConfig.HEAVY_CHARGE.get()
+                && Guard.spend(player, (float) (DismembermentConfig.HEAVY_ATTACK_STAMINA.get() - DismembermentConfig.LIGHT_ATTACK_STAMINA.get()));
 
         Vec3 eye = player.getEyePosition();
         Vec3 centre = player.getViewVector(1.0F);
@@ -243,10 +304,16 @@ public final class ServerAttackController {
         int activeTicks = Math.max(1, Math.round(activeMs(profile) / 50.0F));
         long activeStart = now + 1; // release: the blade starts moving next tick
         Swing swing = new Swing(payload.attackId(), direction, centre, profile, charge, activeStart, activeTicks, player.getMainHandItem().copy());
+        swing.heavy = heavy;
         swing.focus = focus;
-        swing.log.add(String.format("dir=%s charge=%.2f held=%dms lock=%s", direction, charge, heldMs, lock));
+        swing.log.add(String.format("dir=%s charge=%.2f held=%dms lock=%s%s%s", direction, charge, heldMs, lock, heavy ? " HEAVY" : "",
+                c.kind.isEmpty() ? "" : " " + c.kind.trim()));
         c.swing = swing;
+        net.realisticdismemberment.combat.guard.MobGuard.onRelease(player, activeStart + activeTicks);
         c.readyTick = activeStart + activeTicks + Math.round(recoveryMs(profile) / 50.0F);
+        // the recovery is the combo window: an attack started in it chains on (up to comboMax)
+        c.comboOpenTick = activeStart + activeTicks;
+        c.readyTick = Math.max(c.readyTick, c.comboOpenTick);
         float[] rotation = net.realisticdismemberment.combat.direction.AimFrame.rotation(centre);
         broadcast(player, new SwingPayload(player.getId(), payload.attackId(), SwingPayload.RELEASE, direction.ordinal(), rotation[0], rotation[1],
                 activeMs(profile), recoveryMs(profile)));
@@ -285,6 +352,10 @@ public final class ServerAttackController {
     private static void tick(Player player, PlayerCombat c) {
         Swing swing = c.swing;
         long now = player.level().getGameTime();
+        if (CombatStates.preventsAttack(player)) {
+            interrupt(player, "staggered");
+            return;
+        }
         if (!player.isAlive() || !ItemStack.isSameItem(swing.weapon, player.getMainHandItem()) || !CombatAdapters.owner(player).directional()) {
             c.swing = null;
             broadcast(player, new SwingPayload(player.getId(), swing.attackId, SwingPayload.CANCEL, 0, 0, 0, 0, 0));
@@ -312,6 +383,9 @@ public final class ServerAttackController {
         List<WeaponCollisionSystem.Contact> contacts = WeaponCollisionSystem.sweep(trajectory, t0, t1, SUBSTEPS_PER_TICK, candidates, seconds);
         long applyStart = System.nanoTime();
         for (WeaponCollisionSystem.Contact contact : contacts) {
+            if (c.swing != swing) {
+                break; // parried or interrupted by one of these contacts
+            }
             apply(player, swing, contact);
         }
         STATS[0] += applyStart - sweepStart;
@@ -333,9 +407,16 @@ public final class ServerAttackController {
         if (swing.struck.add(id)) {
             // first contact with this creature: the one real attack of this swing
             float damageScale = (float) (Mth.lerp(swing.charge, DismembermentConfig.QUICK_ATTACK_DAMAGE.get(), DismembermentConfig.CHARGED_ATTACK_DAMAGE.get())
-                    * swing.profile.damageScale());
+                    * swing.profile.damageScale() * (swing.heavy ? DismembermentConfig.HEAVY_DAMAGE.get() : 1.0));
             player.attackStrengthTicker = 10000; // the swing's own timing replaces the vanilla cooldown
-            float dealt = DirectionalHits.strike(player, target, hit, damageScale, () -> player.attack(target));
+            float dealt = DirectionalHits.strike(player, target, hit, damageScale, swing.heavy, () -> player.attack(target));
+            String guarded = DirectionalHits.lastGuardOutcome();
+            if (guarded != null) {
+                // the blade met the defender's weapon: it goes no further into this creature
+                swing.stopped.add(id);
+                swing.log.add(String.format("%s#%d %s by its guard t=%.2f dealt=%.2f", target.getType().toShortString(), id, guarded, contact.progress(), dealt));
+                return;
+            }
             swing.dealt.put(id, dealt);
             if (contact.part() != null) {
                 swing.parts.computeIfAbsent(id, i -> EnumSet.noneOf(BodyPart.class)).add(contact.part());

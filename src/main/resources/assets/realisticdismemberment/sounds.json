@@ -75,5 +75,27 @@
       "realisticdismemberment:bone_hit_1",
       "realisticdismemberment:bone_hit_2"
     ]
+  },
+  "block": {
+    "subtitle": "subtitles.realisticdismemberment.block",
+    "sounds": [
+      "realisticdismemberment:block_0",
+      "realisticdismemberment:block_1",
+      "realisticdismemberment:block_2"
+    ]
+  },
+  "parry": {
+    "subtitle": "subtitles.realisticdismemberment.parry",
+    "sounds": [
+      "realisticdismemberment:parry_0",
+      "realisticdismemberment:parry_1"
+    ]
+  },
+  "guard_break": {
+    "subtitle": "subtitles.realisticdismemberment.guard_break",
+    "sounds": [
+      "realisticdismemberment:guard_break_0",
+      "realisticdismemberment:guard_break_1"
+    ]
   }
 }

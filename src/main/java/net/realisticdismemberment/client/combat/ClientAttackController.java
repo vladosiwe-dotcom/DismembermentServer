@@ -204,8 +204,8 @@ public final class ClientAttackController {
     public static boolean begin(Minecraft mc) {
         LocalPlayer player = mc.player;
         long now = Util.getMillis();
-        if (player == null || localPhase() != Phase.IDLE) {
-            return false;
+        if (player == null || (localPhase() != Phase.IDLE && localPhase() != Phase.RECOVERY)) {
+            return false; // a new attack may chain in the recovery of the last one (a combo; the server decides)
         }
         WeaponCombatProfile profile = WeaponProfileRegistry.of(player.getMainHandItem());
         if (profile == null) {
@@ -415,6 +415,9 @@ public final class ClientAttackController {
     public static void onResult(AttackResultPayload payload) {
         lastResult = payload;
         results++;
+        if (!payload.accepted() && local != null && local.attackId == payload.attackId() && Minecraft.getInstance().player != null) {
+            cancel(Minecraft.getInstance().player, payload.detail()); // refused (no stamina, combo limit): stop the predicted swing
+        }
         if (Boolean.getBoolean("realisticdismemberment.logSwings")) {
             RealisticDismemberment.LOGGER.info("MP-CLIENT {} attack {} result: accepted={} creatures={} parts={} {}", Minecraft.getInstance().getUser().getName(),
                     payload.attackId(), payload.accepted(), payload.creatures(), payload.parts(), payload.detail());

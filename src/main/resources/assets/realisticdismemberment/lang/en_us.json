@@ -11,5 +11,8 @@
   "subtitles.realisticdismemberment.decapitation": "Decapitation",
   "subtitles.realisticdismemberment.arrow_pierce": "Arrow passes through",
   "subtitles.realisticdismemberment.arrow_stuck": "Arrow lodges",
-  "subtitles.realisticdismemberment.bone_hit": "Bone struck"
+  "subtitles.realisticdismemberment.bone_hit": "Bone struck",
+  "subtitles.realisticdismemberment.block": "Blow blocked",
+  "subtitles.realisticdismemberment.parry": "Blow parried",
+  "subtitles.realisticdismemberment.guard_break": "Guard broken"
 }

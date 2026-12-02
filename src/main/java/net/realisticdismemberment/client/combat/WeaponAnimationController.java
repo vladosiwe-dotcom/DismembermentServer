@@ -83,35 +83,40 @@ public final class WeaponAnimationController {
         return v;
     }
 
-    /** First person: the main-hand item drawn along the blade instead of the vanilla pose. */
+    /** First person: the main-hand item drawn along the blade (swing) or across the view (guard) instead of the vanilla pose. */
     public static void renderFirstPerson(RenderHandEvent event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || event.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND) {
             return;
         }
         ClientAttackController.Anim anim = ClientAttackController.anim(mc.player);
-        if (anim == null) {
-            return;
-        }
-        Pose pose = pose(mc.player, anim, event.getPartialTick());
+        Pose pose = anim == null ? null : pose(mc.player, anim, event.getPartialTick());
         if (pose == null || pose.blend() < 0.02F) {
+            if (ClientGuard.isBlocking(mc.player)) {
+                // guard: the blade held across the view, a little raised, edge towards the enemy
+                event.setCanceled(true);
+                drawBlade(event, mc, new Vector3f(-1.0F, 0.35F, -0.25F).normalize(), new Vector3f(0.28F, -0.32F, -0.62F));
+            }
             return;
         }
         event.setCanceled(true);
-        ItemStack stack = event.getItemStack();
         float yaw = mc.player.getViewYRot(event.getPartialTick());
         float pitch = mc.player.getViewXRot(event.getPartialTick());
         Vector3f swing = toCamera(pose.blade(), yaw, pitch);
         Vector3f idle = new Vector3f(0.0F, Mth.sin(IDLE_PITCH * Mth.DEG_TO_RAD), -Mth.cos(IDLE_PITCH * Mth.DEG_TO_RAD));
         Vector3f blade = new Vector3f(idle).lerp(swing, pose.blend()).normalize();
-        PoseStack poseStack = event.getPoseStack();
-        poseStack.pushPose();
         // the hand: lower right of the view, moving with the blade like the server's hand point
         Vector3f hand = new Vector3f((float) SwingTrajectory.HAND_RIGHT * 2.2F, -(float) SwingTrajectory.HAND_DOWN * 1.9F, -0.75F)
                 .add(new Vector3f(blade).mul(0.2F * pose.blend()))
                 .add(0.0F, 0.0F, -pose.thrust() * pose.blend());
+        drawBlade(event, mc, blade, hand);
+    }
+
+    private static void drawBlade(RenderHandEvent event, Minecraft mc, Vector3f blade, Vector3f hand) {
+        ItemStack stack = event.getItemStack();
+        PoseStack poseStack = event.getPoseStack();
+        poseStack.pushPose();
         poseStack.translate(hand.x, hand.y, hand.z);
-        // the item sprite runs from the handle (lower left) to the tip (upper right): turn that diagonal onto the blade
         poseStack.mulPose(spriteOrientation(blade));
         poseStack.scale(0.62F, 0.62F, 0.62F);
         poseStack.translate(0.38F, 0.38F, 0.0F);
@@ -145,6 +150,10 @@ public final class WeaponAnimationController {
 
     /** Third person: right arm aimed so that the held weapon points along the blade. Call after {@code setupAnim}. */
     public static void applyThirdPerson(LivingEntity entity, EntityModel<?> model, float partialTick) {
+        if (ClientGuard.isBlocking(entity)) {
+            guardPose(entity, model);
+            return;
+        }
         if (!(entity instanceof Player) || !(model instanceof HumanoidModel<?> humanoid)) {
             return;
         }
@@ -175,5 +184,47 @@ public final class WeaponAnimationController {
         if (pose.thrust() != 0.0F) {
             arm.z += -pose.thrust() * 6.0F * b;
         }
+        // the whole body follows the swing: the torso turns into it, the head keeps looking at the target
+        float twist = Mth.clamp(azimuth, -1.2F, 1.2F) * 0.35F * b;
+        humanoid.body.yRot += twist;
+        humanoid.head.yRot -= twist * 0.5F;
+        humanoid.hat.yRot = humanoid.head.yRot;
+        float lean = Mth.clamp(-elevation, -0.8F, 0.8F) * 0.12F * b;
+        humanoid.body.xRot += lean;
+    }
+
+    /**
+     * Guard: the weapon arm raised across the body, blade forward and up, the other arm bracing it. Players and
+     * humanoid mobs (zombies, skeletons, piglins), and illagers (their crossed arms replaced by the two attack arms).
+     */
+    private static void guardPose(LivingEntity entity, EntityModel<?> model) {
+        boolean rightHanded = entity.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT;
+        float side = rightHanded ? 1.0F : -1.0F;
+        ModelPart main = null;
+        ModelPart off = null;
+        if (model instanceof HumanoidModel<?> humanoid) {
+            main = rightHanded ? humanoid.rightArm : humanoid.leftArm;
+            off = rightHanded ? humanoid.leftArm : humanoid.rightArm;
+        } else if (model instanceof net.minecraft.client.model.HierarchicalModel<?> hierarchical) {
+            ModelPart root = hierarchical.root();
+            if (root.hasChild("arms") && root.hasChild("right_arm") && root.hasChild("left_arm")) {
+                root.getChild("arms").visible = false;
+                ModelPart right = root.getChild("right_arm");
+                ModelPart left = root.getChild("left_arm");
+                right.visible = true;
+                left.visible = true;
+                main = rightHanded ? right : left;
+                off = rightHanded ? left : right;
+            }
+        }
+        if (main == null) {
+            return;
+        }
+        main.xRot = -1.35F;
+        main.yRot = -0.55F * side;
+        main.zRot = 0.0F;
+        off.xRot = -1.05F;
+        off.yRot = 0.6F * side;
+        off.zRot = 0.0F;
     }
 }

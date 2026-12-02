@@ -17,7 +17,7 @@ import net.realisticdismemberment.config.DismembermentConfig;
  * so clients cannot forge hits, damage or injuries.
  */
 public final class ModNetwork {
-    private static final String VERSION = "5";
+    private static final String VERSION = "6";
 
     private ModNetwork() {}
 
@@ -26,6 +26,18 @@ public final class ModNetwork {
         registrar.playToClient(BodyStateSyncPayload.TYPE, BodyStateSyncPayload.STREAM_CODEC, ModNetwork::handleBodyState);
         registrar.playToClient(HitEffectPayload.TYPE, HitEffectPayload.STREAM_CODEC, ModNetwork::handleHitEffect);
         registrar.playToClient(CombatStatePayload.TYPE, CombatStatePayload.STREAM_CODEC, ModNetwork::handleCombatState);
+        registrar.playToServer(net.realisticdismemberment.combat.guard.GuardInputPayload.TYPE, net.realisticdismemberment.combat.guard.GuardInputPayload.STREAM_CODEC,
+                net.realisticdismemberment.combat.guard.Guard::handleInput);
+        registrar.playToClient(net.realisticdismemberment.combat.guard.GuardSyncPayload.TYPE, net.realisticdismemberment.combat.guard.GuardSyncPayload.STREAM_CODEC, (payload, context) -> {
+            if (FMLEnvironment.dist.isClient()) {
+                net.realisticdismemberment.client.combat.ClientGuard.onSync(payload);
+            }
+        });
+        registrar.playToClient(net.realisticdismemberment.combat.guard.GuardEffectPayload.TYPE, net.realisticdismemberment.combat.guard.GuardEffectPayload.STREAM_CODEC, (payload, context) -> {
+            if (FMLEnvironment.dist.isClient()) {
+                net.realisticdismemberment.client.combat.ClientGuard.onEffect(payload);
+            }
+        });
         registrar.playToServer(net.realisticdismemberment.combat.aim.AimPayload.TYPE, net.realisticdismemberment.combat.aim.AimPayload.STREAM_CODEC,
                 net.realisticdismemberment.combat.aim.AimRegistry::handle);
         registrar.playToServer(net.realisticdismemberment.combat.network.AttackStartPayload.TYPE, net.realisticdismemberment.combat.network.AttackStartPayload.STREAM_CODEC,

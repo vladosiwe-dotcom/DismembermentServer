@@ -11,5 +11,8 @@
   "subtitles.realisticdismemberment.decapitation": "Обезглавливание",
   "subtitles.realisticdismemberment.arrow_pierce": "Стрела пробивает насквозь",
   "subtitles.realisticdismemberment.arrow_stuck": "Стрела застревает",
-  "subtitles.realisticdismemberment.bone_hit": "Удар по кости"
+  "subtitles.realisticdismemberment.bone_hit": "Удар по кости",
+  "subtitles.realisticdismemberment.block": "Удар заблокирован",
+  "subtitles.realisticdismemberment.parry": "Удар парирован",
+  "subtitles.realisticdismemberment.guard_break": "Блок пробит"
 }
